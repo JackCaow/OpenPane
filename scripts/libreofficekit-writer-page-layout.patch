@@ -1,0 +1,55 @@
+--- a/sw/source/uibase/uno/unotxdoc.cxx
++++ b/sw/source/uibase/uno/unotxdoc.cxx
+@@ -3421,6 +3421,11 @@ OUString SwXTextDocument::getPartPageRectangles()
+     if (!pWrtShell)
+         return OUString();
+ 
++    // A tiled viewer needs the full set of page frames before it can scroll
++    // or jump to the last page. Writer may still have deferred layout work.
++    UnoActionContext aAction(m_pDocShell->GetDoc());
++    pWrtShell->CalcLayout();
++
+     return pWrtShell->getPageRectangles();
+ }
+ 
+--- a/sw/source/writerfilter/dmapper/DomainMapper.cxx
++++ b/sw/source/writerfilter/dmapper/DomainMapper.cxx
+@@ -77,6 +77,7 @@
+ #include <com/sun/star/util/XComplexColor.hpp>
+ #include <comphelper/types.hxx>
+ #include <comphelper/storagehelper.hxx>
++#include <comphelper/lok.hxx>
+ #include <comphelper/sequence.hxx>
+ #include <editeng/escapementitem.hxx>
+ #include <filter/msfilter/util.hxx>
+@@ -4809,6 +4810,30 @@
+                 }
+             }
+ 
++            // An unformatted paragraph containing only a deferred manual page break
++            // is a structural marker. The break already belongs to the next frame;
++            // a default-height line here could overflow and create a blank page.
++            if (comphelper::LibreOfficeKit::isActive() && !IsRTFImport() && pContext
++                && m_pImpl->isBreakDeferred(PAGE_BREAK)
++                && !m_pImpl->GetParaChanged() && !m_pImpl->GetParaHadField()
++                && !m_pImpl->GetParaSectpr() && !m_pImpl->GetIsFirstParagraphInSection()
++                && !m_pImpl->GetIsLastParagraphInSection()
++                && !m_pImpl->GetFootnoteContext() && !m_pImpl->IsInShape()
++                && !m_pImpl->IsInComments() && !m_pImpl->IsInHeaderFooter() && !IsInTable()
++                && !m_pImpl->HasTopAnchoredObjects() && !m_pImpl->IsParaWithInlineObject()
++                && pContext->Redlines().empty()
++                && pContext->GetPropertyIds() == std::vector<PropertyIds>{ PROP_PARA_STYLE_NAME }
++                && pContext->getProperty(PROP_PARA_STYLE_NAME)->second
++                    == uno::Any(m_pImpl->GetDefaultParaStyleName()))
++            {
++                // Keep the paragraph and any document anchors. Only its unformatted
++                // line box and inherited margins become non-paginating.
++                pContext->Insert(PROP_PARA_LINE_SPACING,
++                    uno::Any(style::LineSpacing(style::LineSpacingMode::FIX, 2)));
++                pContext->Insert(PROP_PARA_TOP_MARGIN, uno::Any(sal_Int32(0)));
++                pContext->Insert(PROP_PARA_BOTTOM_MARGIN, uno::Any(sal_Int32(0)));
++            }
++
+             // If the paragraph contains only the section properties and it has
+             // no runs, we should not create a paragraph for it in Writer, unless that would remove the whole section.
+             // Also do not remove here column breaks: they are treated in a different way and place.

@@ -1,0 +1,48 @@
+diff --git a/solenv/gbuild/platform/android.mk b/solenv/gbuild/platform/android.mk
+--- a/solenv/gbuild/platform/android.mk
++++ b/solenv/gbuild/platform/android.mk
+@@ -55,6 +55,9 @@ gb_Library_DEFS :=
+ gb_Library_SYSPRE := lib
+ gb_Library_UNOVERPRE := $(gb_Library_SYSPRE)uno_
+ gb_Library_PLAINEXT := .a
++ifeq ($(OS_FOR_BUILD),MACOSX)
++gb_Library_PLAINEXT_FOR_BUILD := .dylib
++endif
+ gb_Library_DLLEXT := .a
+ gb_Library_RTEXT := gcc3$(gb_Library_PLAINEXT)
+ 
+diff --git a/external/argon2/ExternalProject_argon2.mk b/external/argon2/ExternalProject_argon2.mk
+--- a/external/argon2/ExternalProject_argon2.mk
++++ b/external/argon2/ExternalProject_argon2.mk
+@@ -45,6 +45,7 @@ $(call gb_ExternalProject_get_state_target,argon2,build):
+ 		CFLAGS="$(CFLAGS) $(if $(filter-out WNT MACOSX,$(OS)),-fvisibility=hidden) -fPIC" \
+ 		MAKEFLAGS= $(MAKE) \
+ 			OPTTARGET=$(if $(filter X86_64,$(CPUNAME)),x86-64,forcefail) \
++			$(if $(filter ANDROID,$(OS)),libargon2.a) \
+ 		$(if $(CROSS_COMPILING),,&& $(MAKE) test) \
+ 	)
+ 	$(call gb_Trace_EndRange,argon2,EXTERNAL)
+diff --git a/external/argon2/UnpackedTarball_argon2.mk b/external/argon2/UnpackedTarball_argon2.mk
+--- a/external/argon2/UnpackedTarball_argon2.mk
++++ b/external/argon2/UnpackedTarball_argon2.mk
+@@ -15,6 +15,7 @@ $(eval $(call gb_UnpackedTarball_add_patches,argon2,\
+ 	external/argon2/0001-Fix-possible-compiler-error-due-to-undefined-_MSC_VE.patch \
+ 	$(if $(filter WNT_AARCH64,$(OS)_$(CPUNAME)),external/argon2/0002-Add-WinARM64-vcxproj-config.patch) \
+ 	external/argon2/private-symbols.patch.0 \
++	$(if $(filter ANDROID,$(OS)),external/argon2/target-archiver.patch.0) \
+ ))
+ 
+ # vim: set noet sw=4 ts=4:
+diff --git a/external/argon2/target-archiver.patch.0 b/external/argon2/target-archiver.patch.0
+new file mode 100644
+--- /dev/null
++++ b/external/argon2/target-archiver.patch.0
+@@ -0,0 +1,8 @@
++--- Makefile
+++++ Makefile
++@@ -184,4 +184,4 @@
++ $(LIB_ST): 	$(OBJ)
++-		ar rcs $@ $^
+++		$(AR) rcs $@ $^
++
++ .PHONY: clean

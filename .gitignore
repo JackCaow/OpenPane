@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+/ios/Runtime
+/ios/OpenPane.xcodeproj/
+/ios/build/
+
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
+/android/**/build/
+
+/runtime/

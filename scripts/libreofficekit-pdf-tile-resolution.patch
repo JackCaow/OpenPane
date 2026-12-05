@@ -1,0 +1,152 @@
+diff --git a/filter/source/pdf/pdfdecomposer.cxx b/filter/source/pdf/pdfdecomposer.cxx
+--- a/filter/source/pdf/pdfdecomposer.cxx
++++ b/filter/source/pdf/pdfdecomposer.cxx
+@@ -7,14 +7,21 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+  */
+ 
++#include <algorithm>
++#include <cmath>
++#include <utility>
+ #include <vector>
+ 
+ #include <basegfx/matrix/b2dhommatrixtools.hxx>
++#include <basegfx/vector/b2dvector.hxx>
++#include <comphelper/lok.hxx>
+ #include <cppuhelper/implbase.hxx>
+ #include <cppuhelper/supportsservice.hxx>
+ #include <drawinglayer/primitive2d/bitmapprimitive2d.hxx>
+ #include <drawinglayer/primitive2d/Primitive2DContainer.hxx>
++#include <o3tl/unit_conversion.hxx>
+ #include <vcl/bitmap.hxx>
++#include <vcl/filter/PDFiumLibrary.hxx>
+ #include <vcl/pdfread.hxx>
+ #include <vcl/svapp.hxx>
+ #include <vcl/outdev.hxx>
+@@ -31,7 +38,96 @@
+ 
+ namespace
+ {
+-/// Class to convert the PDF data into a XPrimitive2D (containing only a bitmap).
++using drawinglayer::geometry::ViewInformation2D;
++using drawinglayer::primitive2d::BasePrimitive2D;
++using drawinglayer::primitive2d::BitmapPrimitive2D;
++using drawinglayer::primitive2d::Primitive2DDecompositionVisitor;
++using drawinglayer::primitive2d::Primitive2DReference;
++
++class TiledPdfPagePrimitive final : public BasePrimitive2D
++{
++    BinaryDataContainer maData;
++    sal_Int32 mnPage;
++    basegfx::B2DRange maPage;
++
++public:
++    TiledPdfPagePrimitive(BinaryDataContainer aData, sal_Int32 nPage, basegfx::B2DRange aPage)
++        : maData(std::move(aData))
++        , mnPage(nPage)
++        , maPage(aPage)
++    {
++    }
++
++    // The filter uses its own primitive ID range.
++    sal_uInt32 getPrimitive2DID() const override { return 5u << 16; }
++    bool operator==(const BasePrimitive2D& rOther) const override { return this == &rOther; }
++    basegfx::B2DRange getB2DRange(const ViewInformation2D&) const override { return maPage; }
++
++    void get2DDecomposition(Primitive2DDecompositionVisitor& rVisitor,
++                            const ViewInformation2D& rView) const override
++    {
++        const auto& rToView = rView.getObjectToViewTransformation();
++        auto aToPage = rToView;
++        if (!aToPage.invert())
++            return;
++
++        auto aVisible = maPage;
++        if (!rView.getDiscreteViewport().isEmpty())
++        {
++            auto aClip = rView.getDiscreteViewport();
++            aClip.transform(aToPage);
++            aVisible.intersect(aClip);
++        }
++        if (aVisible.getWidth() <= 0 || aVisible.getHeight() <= 0)
++            return;
++
++        const double fScaleX = (rToView * basegfx::B2DVector(1, 0)).getLength();
++        const double fScaleY = (rToView * basegfx::B2DVector(0, 1)).getLength();
++        const double fWidth = aVisible.getWidth() * fScaleX;
++        const double fHeight = aVisible.getHeight() * fScaleY;
++        if (!std::isfinite(fWidth) || !std::isfinite(fHeight) || fWidth <= 0 || fHeight <= 0)
++            return;
++
++        // Allow for fractional tile edges while bounding the decoded bitmap to the visible region.
++        const double fFit = std::min({ 1.0, 2556.0 / std::max(fWidth, fHeight),
++                                       std::sqrt(2990000.0 / (fWidth * fHeight)),
++                                       1.0e8 / std::max(maPage.getWidth() * fScaleX,
++                                                       maPage.getHeight() * fScaleY) });
++        const int nPageWidth = std::max(1l, std::lround(maPage.getWidth() * fScaleX * fFit));
++        const int nPageHeight = std::max(1l, std::lround(maPage.getHeight() * fScaleY * fFit));
++        const double fRasterX = nPageWidth / maPage.getWidth();
++        const double fRasterY = nPageHeight / maPage.getHeight();
++        const int nLeft = std::max(0, int(std::floor(aVisible.getMinX() * fRasterX)) - 1);
++        const int nTop = std::max(0, int(std::floor(aVisible.getMinY() * fRasterY)) - 1);
++        const int nRight = std::min(nPageWidth, int(std::ceil(aVisible.getMaxX() * fRasterX)) + 1);
++        const int nBottom = std::min(nPageHeight, int(std::ceil(aVisible.getMaxY() * fRasterY)) + 1);
++        int nWidth = nRight - nLeft;
++        int nHeight = nBottom - nTop;
++        if (nWidth <= 0 || nHeight <= 0)
++            return;
++
++        auto pPdf = vcl::pdf::PDFiumLibrary::get();
++        auto pDocument = pPdf->openDocument(maData.getData(), maData.getSize(), OString());
++        auto pPage = pDocument ? pDocument->openPage(mnPage) : nullptr;
++        if (!pPage)
++            return;
++
++        const bool bTransparent = pPage->hasTransparency();
++        auto pBitmap = pPdf->createBitmap(nWidth, nHeight, /*nAlpha=*/1);
++        if (!pBitmap || nWidth != nRight - nLeft || nHeight != nBottom - nTop)
++            return;
++        pBitmap->fillRect(0, 0, nWidth, nHeight, bTransparent ? 0x00000000 : 0xFFFFFFFF);
++        pBitmap->renderPageBitmap(pDocument.get(), pPage.get(), -nLeft, -nTop, nPageWidth,
++                                  nPageHeight);
++        auto aBitmap = pBitmap->createBitmapFromBuffer();
++        auto aTransform = basegfx::utils::createScaleTranslateB2DHomMatrix(
++            nWidth / fRasterX, nHeight / fRasterY, nLeft / fRasterX, nTop / fRasterY);
++        rVisitor.visit(Primitive2DReference(new BitmapPrimitive2D(
++            bTransparent ? std::move(aBitmap) : aBitmap.CreateColorBitmap(), aTransform)));
++    }
++};
++
++/// Class to convert the PDF data into a drawable primitive.
+ class XPdfDecomposer : public ::cppu::WeakImplHelper<graphic::XPdfDecomposer, lang::XServiceInfo>
+ {
+ public:
+@@ -71,6 +167,28 @@
+         nPageIndex = 0;
+ 
+     BinaryDataContainer aDataContainer = vcl::convertUnoBinaryDataContainer(xDataContainer);
++
++    // Tiled clients rasterize the visible PDF content at the current output scale.
++    if (comphelper::LibreOfficeKit::isActive())
++    {
++        auto pPdf = vcl::pdf::PDFiumLibrary::get();
++        auto pDocument = pPdf ? pPdf->openDocument(aDataContainer.getData(), aDataContainer.getSize(),
++                                                  OString())
++                              : nullptr;
++        if (!pDocument || nPageIndex >= pDocument->getPageCount())
++            return {};
++        const auto aSize = pDocument->getPageSize(nPageIndex);
++        using o3tl::Length;
++        const double fWidth = o3tl::convert(aSize.getWidth(), Length::pt, Length::mm100);
++        const double fHeight = o3tl::convert(aSize.getHeight(), Length::pt, Length::mm100);
++        if (!std::isfinite(fWidth) || !std::isfinite(fHeight) || fWidth <= 0 || fHeight <= 0)
++            return {};
++
++        return drawinglayer::primitive2d::Primitive2DContainer{
++            new TiledPdfPagePrimitive(std::move(aDataContainer), nPageIndex,
++                                      basegfx::B2DRange(0, 0, fWidth, fHeight))
++        }.toSequence();
++    }
+ 
+     std::vector<Bitmap> aBitmaps;
+     int rv = vcl::RenderPDFBitmaps(aDataContainer.getData(), aDataContainer.getSize(), aBitmaps,

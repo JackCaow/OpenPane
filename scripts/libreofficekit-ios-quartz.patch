@@ -1,0 +1,132 @@
+--- a/vcl/inc/quartz/salgdi.h
++++ b/vcl/inc/quartz/salgdi.h
+@@ -57,6 +57,7 @@
+ class AquaSalFrame;
+ class XorEmulation;
+ class CoreTextFont;
++class SalVirtualDevice;
+ 
+ namespace sal::aqua
+ {
+--- a/vcl/ios/salios.cxx
++++ b/vcl/ios/salios.cxx
+@@ -181,9 +181,12 @@
+     {
+         std::shared_ptr<SalBitmap> pBitmap;
+         if (pSrcGraphics)
+-            pBitmap = pSrcGraphics->GetImpl()->getBitmap(rPosAry.mnSrcX, rPosAry.mnSrcY, rPosAry.mnSrcWidth, rPosAry.mnSrcHeight);
++            pBitmap = pSrcGraphics->GetImpl()->getBitmap(rPosAry.mnSrcX, rPosAry.mnSrcY,
++                                                         rPosAry.mnSrcWidth, rPosAry.mnSrcHeight,
++                                                         /*bWithoutAlpha*/false);
+         else
+-            pBitmap = getBitmap(rPosAry.mnSrcX, rPosAry.mnSrcY, rPosAry.mnSrcWidth, rPosAry.mnSrcHeight);
++            pBitmap = getBitmap(rPosAry.mnSrcX, rPosAry.mnSrcY, rPosAry.mnSrcWidth,
++                                rPosAry.mnSrcHeight, /*bWithoutAlpha*/false);
+ 
+         if (pBitmap)
+         {
+@@ -507,7 +510,7 @@
+     }
+ }
+ 
+-bool AquaSalVirtualDevice::SetSize( tools::Long nDX, tools::Long nDY )
++bool AquaSalVirtualDevice::SetSize(tools::Long nDX, tools::Long nDY, bool bAlphaMaskTransparent)
+ {
+     SAL_INFO( "vcl.virdev", "AquaSalVirtualDevice::SetSize() this=" << this <<
+               " (" << nDX << "x" << nDY << ") mbForeignContext=" << (mbForeignContext ? "YES" : "NO"));
+@@ -555,7 +558,9 @@
+ 
+             const int nBytesPerRow = (mnBitmapDepth * nDX) / 8;
+             void* pRawData = std::malloc( nBytesPerRow * nDY );
+-            const int nFlags = kCGImageAlphaNoneSkipFirst | kCGImageByteOrder32Little;
++            const CGImageAlphaInfo nAlpha = bAlphaMaskTransparent ? kCGImageAlphaPremultipliedFirst
++                                                                   : kCGImageAlphaNoneSkipFirst;
++            const auto nFlags = CGBitmapInfo(nAlpha) | CGBitmapInfo(kCGBitmapByteOrder32Host);
+             maBitmapContext.set(CGBitmapContextCreate(pRawData, nDX, nDY, 8, nBytesPerRow,
+                                                       GetSalData()->mxRGBSpace, nFlags));
+             xCGContextHolder = maBitmapContext;
+@@ -571,6 +576,8 @@
+     {
+         // get the matching Quartz context
+         CGContextRef xDrawContext = CGLayerGetContext( maLayer.get() );
++        if (bAlphaMaskTransparent && mnBitmapDepth == 32)
++            CGContextClearRect(xDrawContext, CGRectMake(0, 0, nDX, nDY));
+ 
+         // Here we pass the CGLayerRef that the CGLayerHolder maLayer holds as the first parameter
+         // to SetVirDevGraphics(). That parameter is of type CGLayerHolder, so what we actually pass
+--- a/vcl/quartz/salgdi.cxx
++++ b/vcl/quartz/salgdi.cxx
+@@ -58,12 +58,14 @@
+ #endif
+ #include <sallayout.hxx>
+ 
++#ifdef MACOSX
+ #include <config_features.h>
+ #include <vcl/skia/SkiaHelper.hxx>
+ #if !HAVE_FEATURE_SKIA
+ static_assert(false, "skia is required on macOS");
+ #endif
+ #include <skia/osx/gdiimpl.hxx>
++#endif
+ 
+ #include <quartz/SystemFontList.hxx>
+ #include <quartz/CoreTextFont.hxx>
+@@ -129,12 +131,13 @@
+     return bFound;
+ }
+ 
+-AquaSalGraphics::AquaSalGraphics(bool bPrinter)
++AquaSalGraphics::AquaSalGraphics([[maybe_unused]] bool bPrinter)
+     : mnRealDPIX( 0 )
+     , mnRealDPIY( 0 )
+ {
+     SAL_INFO( "vcl.quartz", "AquaSalGraphics::AquaSalGraphics() this=" << this );
+ 
++#ifdef MACOSX
+     // tdf#146842 Do not use Skia for printing
+     // Skia does not work with a native print graphics contexts. I am not sure
+     // why but from what I can see, the Skia implementation drawing to a bitmap
+@@ -149,6 +152,9 @@
+         assert(SkiaHelper::isVCLSkiaEnabled() && "skia is required on macOS");
+         mpBackend.reset(new AquaSkiaSalGraphicsImpl(*this, maShared));
+     }
++#else
++    mpBackend.reset(new AquaGraphicsBackend(maShared));
++#endif
+ 
+     for (int i = 0; i < MAX_FALLBACK; ++i)
+         mpFont[i] = nullptr;
+--- a/vcl/quartz/salvd.cxx
++++ b/vcl/quartz/salvd.cxx
+@@ -48,7 +48,7 @@
+ #ifdef IOS
+     (void)rGraphics;
+     std::unique_ptr<SalVirtualDevice> pNew(new AquaSalVirtualDevice( nullptr, nDX, nDY, eFormat, bAlphaMaskTransparent ));
+-    pNew->SetSize( nDX, nDY );
++    pNew->SetSize( nDX, nDY, bAlphaMaskTransparent );
+     return pNew;
+ #else
+     return std::unique_ptr<SalVirtualDevice>(new AquaSalVirtualDevice( static_cast< AquaSalGraphics* >(&rGraphics),
+--- a/vcl/quartz/salbmp.cxx
++++ b/vcl/quartz/salbmp.cxx
+@@ -22,6 +22,7 @@
+ #include <osl/diagnose.h>
+ 
+ #include <cstddef>
++#include <cstring>
+ #include <limits>
+ 
+ #include <o3tl/make_shared.hxx>
+@@ -171,6 +172,12 @@
+     {
+         // no conversion needed for truecolor
+         m_pContextBuffer = m_pUserBuffer;
++#ifdef IOS
++        // VCL's N32BitTcArgb already stores premultiplied color and alpha.
++        aCGBmpInfo = kCGImageAlphaPremultipliedFirst;
++        if (bSkipConversion && m_pContextBuffer)
++            std::memset(m_pContextBuffer.get(), 0, size_t(mnHeight) * mnBytesPerRow);
++#endif
+     }
+     else if( mnBits == 8 && maPalette.IsGreyPalette8Bit() )
+     {

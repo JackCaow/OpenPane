@@ -1,0 +1,25 @@
+name: openpane_flutter_demo
+description: OpenPane Office and PDF preview using Dart FFI and a Flutter canvas.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.4
+
+dependencies:
+  archive: ^4.7.1
+  ffi: ^2.2.0
+  file_selector: ^1.1.0
+  xml: ^7.0.1
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/samples/

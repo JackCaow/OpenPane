@@ -1,0 +1,20 @@
+--- a/vcl/quartz/SystemFontList.cxx
++++ b/vcl/quartz/SystemFontList.cxx
+@@ -208,6 +208,9 @@
+ {
+     CTFontDescriptorRef pFD = static_cast<CTFontDescriptorRef>(pValue);
+ 
++#ifndef IOS
++    // The iOS preview draws glyphs with CoreText, which handles the system
++    // PingFang fonts without Skia or font embedding.
+     // tdf#163000 don't add any fonts with an 'hvgl' font table
+     // macOS Sequoia added a new PingFangUI.ttc font file which
+     // contains all of the PingFang font families. However, any
+@@ -259,6 +262,7 @@
+         if (bSkipFont)
+             return;
+     }
++#endif
+ 
+     bool bFontEnabled;
+     FontAttributes rDFA = DevFontFromCTFontDescriptor( pFD, &bFontEnabled );

@@ -1,0 +1,7 @@
+<resources>
+    <string name="openpane_preview_loading">Loading preview</string>
+    <string name="openpane_preview_failed">Could not open the preview.</string>
+    <string name="openpane_preview_unsupported">This file format is unsupported.</string>
+    <string name="openpane_preview_previous_page">Previous page</string>
+    <string name="openpane_preview_next_page">Next page</string>
+</resources>

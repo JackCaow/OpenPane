@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">OpenPane</string>
+    <string name="open_document">Open a file</string>
+    <string name="close_preview">Close</string>
+    <string name="file_import_error">Could not open the file. Use a DOCX, XLSX, PPTX, or PDF up to 25 MiB.</string>
+    <string name="sample_files">Sample files</string>
+    <string name="word_document">Word document</string>
+    <string name="workbook">Excel workbook</string>
+    <string name="slides">PowerPoint presentation</string>
+    <string name="pdf_document">PDF document</string>
+    <string name="custom_preview">Custom Preview</string>
+    <string name="back_to_samples">Back</string>
+    <string name="toggle_preview_theme">Toggle preview theme</string>
+    <string name="light_theme">Light</string>
+    <string name="dark_theme">Dark</string>
+    <string name="previous">Prev</string>
+    <string name="next">Next</string>
+    <string name="previous_page">Previous page</string>
+    <string name="next_page">Next page</string>
+    <string name="previous_sheet">Previous sheet</string>
+    <string name="next_sheet">Next sheet</string>
+    <string name="page_position">Page %1$d of %2$d</string>
+    <string name="sheet_position">Sheet %1$d of %2$d</string>
+    <string name="go_to_page">Go to page %1$d</string>
+    <string name="go_to_sheet">Go to sheet %1$d</string>
+</resources>
