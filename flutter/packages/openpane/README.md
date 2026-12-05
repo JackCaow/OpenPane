@@ -19,7 +19,19 @@ flutter:
     enable-swift-package-manager: true
 ```
 
-On Android, keep `mavenCentral()` in your dependency repositories.
+On Android, set `minSdk = 31` or higher. In a default Flutter project, add
+JitPack inside the existing `allprojects { repositories { ... } }` block in
+`android/build.gradle.kts`, alongside Google and Maven Central:
+
+```kotlin
+maven {
+    url = uri("https://jitpack.io")
+    content { includeGroup("com.github.JackCaow.OpenPane") }
+}
+```
+
+For projects that centralize repositories, put the same entry in
+`dependencyResolutionManagement.repositories` in `android/settings.gradle.kts`.
 
 See the [OpenPane repository](https://github.com/JackCaow/OpenPane) for
 installation details, the native runtime sources, and third-party licenses.

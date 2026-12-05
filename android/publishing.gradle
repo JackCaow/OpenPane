@@ -1,7 +1,7 @@
 apply plugin: 'maven-publish'
 
 group = 'io.github.jackcaow'
-version = providers.gradleProperty('openpane.version').getOrElse('0.1.0')
+version = providers.gradleProperty('openpane.version').getOrElse('0.1.1')
 
 android.publishing.singleVariant('release') {
     withSourcesJar()

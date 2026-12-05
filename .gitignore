@@ -19,3 +19,6 @@ __pycache__/
 .build/
 /flutter/packages/openpane/ios/openpane/OpenPaneRuntime.xcframework
 /flutter/packages/openpane/pubspec.lock
+
+# JitPack publication workspace.
+/build/jitpack/

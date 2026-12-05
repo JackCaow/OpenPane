@@ -2,7 +2,7 @@
 import Foundation
 import PackageDescription
 
-let release = "https://github.com/JackCaow/OpenPane/releases/download/v0.1.0"
+let release = "https://github.com/JackCaow/OpenPane/releases/download/v0.1.1"
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
 func framework(_ name: String, checksum: String) -> Target {

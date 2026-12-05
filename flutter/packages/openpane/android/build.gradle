@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.jackcaow"
-version = "0.1.0"
+version = "0.1.1"
 
 android {
     namespace = "org.openpane.flutter"
@@ -22,5 +22,5 @@ android {
 
 dependencies {
     def bundledProject = rootProject.findProject(":openpane-sdk-ffi")
-    implementation(bundledProject ?: "io.github.jackcaow:openpane-ffi:${version}")
+    implementation(bundledProject ?: "com.github.JackCaow.OpenPane:openpane-ffi:v${version}")
 }

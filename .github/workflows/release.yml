@@ -97,12 +97,28 @@ jobs:
           CENTRAL_GPG_PASSPHRASE: ${{ secrets.CENTRAL_GPG_PASSPHRASE }}
         run: scripts/publish-maven-central.sh prepared/OpenPaneMaven.zip
 
+  jitpack:
+    if: github.event_name == 'push'
+    needs: [verify, github]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Build and verify JitPack coordinates
+        env:
+          TAG: v${{ needs.verify.outputs.version }}
+        run: |
+          base="https://jitpack.io/com/github/JackCaow/OpenPane"
+          for module in runtime ffi preview; do
+            artifact="$base/openpane-$module/$TAG/openpane-$module-$TAG"
+            for suffix in pom aar; do
+              curl --fail --silent --show-error --location --output /dev/null \
+                --retry 5 --retry-delay 15 --retry-all-errors --max-time 180 "$artifact.$suffix"
+            done
+          done
+
   pub:
-    if: >-
-      !cancelled() && github.event_name == 'push' &&
-      vars.OPENPANE_PUB_AUTOMATED == 'true' && needs.github.result == 'success' &&
-      (needs.maven.result == 'success' || needs.maven.result == 'skipped')
-    needs: [verify, github, maven]
+    if: github.event_name == 'push' && vars.OPENPANE_PUB_AUTOMATED == 'true'
+    needs: jitpack
     environment: pub.dev
     runs-on: ubuntu-latest
     permissions:
@@ -120,13 +136,5 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: '3.11.4'
-      - name: Verify the Android dependency is available
-        env:
-          VERSION: ${{ needs.verify.outputs.version }}
-        run: |
-          for module in runtime ffi preview; do
-            curl --fail --silent --show-error --head --output /dev/null --retry 6 --retry-delay 10 --retry-all-errors \
-              "https://repo.maven.apache.org/maven2/io/github/jackcaow/openpane-$module/$VERSION/openpane-$module-$VERSION.pom"
-          done
       - run: flutter pub get
       - run: flutter pub publish --force

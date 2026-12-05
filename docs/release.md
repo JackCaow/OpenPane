@@ -1,18 +1,20 @@
 # Publish OpenPane
 
-A version tag publishes the same prepared ARM64 runtime to GitHub Releases,
-Maven Central, and pub.dev. SwiftPM and CocoaPods use the checksummed archives
-on GitHub Releases. Flutter uses the runtime XCFramework on iOS and the Maven
-AARs on Android.
+A version tag publishes the prepared ARM64 runtime to GitHub Releases and
+triggers JitPack. SwiftPM and CocoaPods use the checksummed archives on GitHub
+Releases. Flutter uses the runtime XCFramework on iOS and the JitPack AARs on
+Android. JitPack imports the existing AARs byte for byte and rewrites only
+their Maven coordinates.
 
 ## Prepare and validate a release
 
 1. Set the same version in `flutter/packages/openpane/pubspec.yaml`,
    `flutter/packages/openpane/android/build.gradle`, both `Package.swift`
    files, and `OpenPane.podspec`. Update the Flutter changelog.
-2. Build and stage LibreOfficeKit from the pinned source as described in the
-   [runtime build instructions](../README.md). Use the source-build Android
-   stage containing `UPSTREAM-LICENSE.txt` and `UPSTREAM-NOTICE.txt`.
+2. Use the existing staged LibreOfficeKit runtime if it still matches the
+   release. The [runtime build instructions](../README.md) cover changes to the
+   engine. The Android stage must contain `UPSTREAM-LICENSE.txt` and
+   `UPSTREAM-NOTICE.txt`.
 3. Build the release archives from that checkout.
 
    ```sh
@@ -28,7 +30,7 @@ AARs on Android.
    and push the release inputs. Record that commit and verify the bundle.
 
    ```sh
-   VERSION=0.1.0
+   VERSION=0.1.1
    git rev-parse HEAD > dist/prepared/SOURCE_COMMIT
    python3 scripts/verify-release-artifacts.py dist/prepared "$VERSION"
    gh release create "runtime-v$VERSION" --draft --target "$(git rev-parse HEAD)" \
@@ -38,7 +40,8 @@ AARs on Android.
 
 5. After the manual validation succeeds, push the version tag for that exact
    commit. The tag run publishes the Apple and Android archives to GitHub
-   Releases before publishing to the configured registries.
+   Releases before requesting the matching JitPack coordinates. The GitHub job for
+   pub.dev waits for those coordinates.
 
    ```sh
    git tag "v$VERSION" "$(cat dist/prepared/SOURCE_COMMIT)"
@@ -70,7 +73,7 @@ deployment ID logged by the job before retrying.
 
 ### pub.dev
 
-After the first version's Apple release assets and Maven coordinates are
+After the first version's Apple release assets and JitPack coordinates are
 public, sign in as the package owner and publish from
 `flutter/packages/openpane` once with `flutter pub publish`. In the package's
 Admin tab, enable GitHub publishing for `JackCaow/OpenPane` with tag pattern

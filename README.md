@@ -53,16 +53,17 @@ same preview and read the new value after a gesture or command updates it.
 ## Install the SDK
 
 - **Flutter** — `flutter pub add openpane`. Enable Swift Package Manager in
-  the Flutter host for iOS. Android resolves the runtime from Maven Central.
+  the Flutter host for iOS. Follow the [Flutter Android setup](flutter/packages/openpane/README.md)
+  to add JitPack and set the minimum SDK.
 - **Android / Jetpack Compose** — add
-  `implementation("io.github.jackcaow:openpane-preview:0.1.0")` with
-  `mavenCentral()` in your dependency repositories.
+  `implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.1")`
+  with [JitPack](https://jitpack.io/#JackCaow/OpenPane) and Google in your dependency repositories.
 - **iOS / SwiftPM** — add `https://github.com/JackCaow/OpenPane.git` from
-  version `0.1.0` and select the `OpenPane` library product.
+  version `0.1.1` and select the `OpenPane` library product.
 - **iOS / CocoaPods** — use the versioned podspec hosted on GitHub.
 
 ```ruby
-pod 'OpenPane', :podspec => 'https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.0/OpenPane.podspec'
+pod 'OpenPane', :podspec => 'https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.1/OpenPane.podspec'
 ```
 
 The distributed engine supports ARM64 iPhones on iOS 17+ and ARM64 Android
