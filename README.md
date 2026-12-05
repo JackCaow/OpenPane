@@ -1,78 +1,136 @@
 # OpenPane
 
-OpenPane renders local Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`), and PDF files on iOS and Android. The apps render the original documents with LibreOfficeKit. The host supplies a readable local file and owns its lifetime.
+![OpenPane banner showing document, spreadsheet, slide, and PDF previews around a phone](docs/images/openpane-banner.webp)
 
-```text
-OpenPane Demo
-  Samples                 Open File
-  Word · Excel · PPT · PDF     |
-                  \           /
-                   Local file
-                       |
-              OpenPane preview
-                       |
-                LibreOfficeKit
+**Embed Word, Excel, PowerPoint, and PDF previews in your mobile app.**
+
+OpenPane renders original documents on-device with LibreOfficeKit. Give it a
+readable local file and display it in Flutter, Jetpack Compose, or SwiftUI.
+
+[Flutter package](https://pub.dev/packages/openpane) ·
+[SDK releases](https://github.com/JackCaow/OpenPane/releases) ·
+[Try the demos](#try-the-demos)
+
+## Preview features
+
+| Format | What readers can do |
+| --- | --- |
+| Word `.docx` | Scroll the paginated document, follow its layout, and jump to a page. |
+| Excel `.xlsx` | Switch worksheets and pan or zoom the grid with row and column headers. |
+| PowerPoint `.pptx` | Browse slides with their original images, charts, and diagrams. |
+| PDF `.pdf` | Scroll and zoom pages. The native iOS view also lets readers long-press to select and copy text. |
+
+The Flutter viewer keeps rendered Word and PDF tiles near the viewport. It
+reuses recent detail when you reverse direction and renders fresh tiles at
+higher zoom levels.
+
+## Install and open a file
+
+The distributed runtime supports **Android 12+ on ARM64** and **iOS 17+ on
+ARM64 iPhones**. The host app handles file picking or downloading and keeps the
+local file readable while the preview is open.
+
+### Flutter
+
+```sh
+flutter pub add openpane
 ```
 
-The demo uses the same four original documents on both platforms:
+```dart
+import 'package:openpane/openpane.dart';
 
-| Format | Sample | What to inspect |
-| --- | --- | --- |
-| Word | Insolvency Service annual report | Cover graphics, table of contents, multi-page layout, and financial tables |
-| Excel | Microsoft sales dashboard | Dense order data, filters, worksheets, and dashboard charts |
-| PowerPoint | NASA IXPE mission | Layered imagery, diagrams, charts, and slide thumbnails |
-| PDF | Insolvency Service annual report | 137 pages, rendered text and charts, page jumps, and zoom |
-
-On iOS, long-press text in the PDF to select and copy it.
-
-The [Flutter demo](flutter/README.md) uses the same four sample files and LibreOfficeKit engine through Dart FFI and a Flutter canvas.
-
-## Customize the preview
-
-In either demo, choose **Custom Preview** and open a bundled document. The demo supplies the theme and draws its own bottom bar. Tap the page counter to jump directly to a page, then scroll the document to see the displayed page follow the viewport. The theme button in the toolbar changes the preview appearance while keeping the current reading position.
-
-```text
-Host screen     [ Close           File name           Theme ]
-OpenPane        [        Original document and gestures    ]
-Host bottom bar [ Previous          Page 1 of 3         Next ]
-                                   | read position
-                                   | send navigation actions
-                                   v
-                            OpenPane preview
+OfficePreview reportPreview(String path) {
+  return OfficePreview(input: OfficeInput.imported(XFile(path)));
+}
 ```
 
-The built-in previews remain available through the standard sample list.
+Android hosts need JitPack in their Gradle repositories and `minSdk` 31 or
+higher. iOS hosts enable Flutter's Swift Package Manager integration.
+[Flutter host configuration](flutter/packages/openpane/README.md)
 
-On iOS, pass an `OfficePreviewTheme` and the `bottomControls` view builder to
-`OfficeFilePreview`. On Android, pass `OfficePreviewColors` and the
-`bottomBar` composable to `OfficePreview`. Both control values expose the
-current zero-based index, item count, current sheet name when applicable,
-`goTo(index)`, and `resetZoom()`. Treat the control value as a snapshot of the
-same preview and read the new value after a gesture or command updates it.
+### Android · Jetpack Compose
 
-## Install the SDK
+Add JitPack to the project's dependency repositories alongside Google and
+Maven Central. Use Android SDK 35 or newer for compilation and set `minSdk`
+to 31 or higher.
 
-- **Flutter** — `flutter pub add openpane`. Enable Swift Package Manager in
-  the Flutter host for iOS. Follow the [Flutter Android setup](flutter/packages/openpane/README.md)
-  to add JitPack and set the minimum SDK.
-- **Android / Jetpack Compose** — add
-  `implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.2")`
-  with [JitPack](https://jitpack.io/#JackCaow/OpenPane) and Google in your dependency repositories.
-- **iOS / SwiftPM** — add `https://github.com/JackCaow/OpenPane.git` from
-  version `0.1.2` and select the `OpenPane` library product.
-- **iOS / CocoaPods** — use the versioned podspec hosted on GitHub.
+```kotlin
+maven {
+    url = uri("https://jitpack.io")
+    content { includeGroup("com.github.JackCaow.OpenPane") }
+}
+```
+
+```kotlin
+dependencies {
+    implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.2")
+}
+```
+
+Call `OfficePreview(file = localFile)` from Compose after importing
+`com.openpane.preview.OfficePreview`.
+
+### iOS · SwiftUI
+
+In Xcode, add the package at `https://github.com/JackCaow/OpenPane.git` from
+version `0.1.2` and select **OpenPane**.
+
+```swift
+import OpenPane
+import SwiftUI
+
+struct ReportPreview: View {
+    let file: URL
+
+    var body: some View {
+        if let preview = OfficeFilePreview(file: file) {
+            preview
+        }
+    }
+}
+```
+
+For CocoaPods, use the versioned podspec:
 
 ```ruby
 pod 'OpenPane', :podspec => 'https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.2/OpenPane.podspec'
 ```
 
-The distributed engine supports ARM64 iPhones on iOS 17+ and ARM64 Android
-devices on Android 12+. See [registry setup and release status](docs/release.md)
-and the [versioned downloads](https://github.com/JackCaow/OpenPane/releases).
+## Customize the preview
 
-## iOS Demo
+The native previews expose the theme, current page, slide or sheet, and
+navigation actions. Supply your own bottom bar to fit the preview into your
+app's interface.
 
-Use Xcode, XcodeGen, Python 3.11 or later, and an iPhone running iOS 17 or later. The engine build uses the LibreOffice iPhoneOS toolchain, GNU Make, and the upstream build dependencies. Start with [LibreOffice 26.2.7.3](https://github.com/LibreOffice/core/tree/libreoffice-26.2.7.3).
+| Platform | Theme | Custom controls |
+| --- | --- | --- |
+| SwiftUI | `OfficePreviewTheme` | `OfficeFilePreview(..., bottomControls:)` |
+| Compose | `OfficePreviewColors` | `OfficePreview(..., bottomBar = ...)` |
+
+The controls expose the zero-based index, total count, sheet name when
+available, `goTo(index)`, and `resetZoom()`. Read the next controls snapshot
+after scrolling or jumping to keep your page indicator in sync.
+
+## Try the demos
+
+Open **Sample Files** to test real documents. Use **Open File** to preview one
+of your own files. **Custom Preview** demonstrates the alternative theme and
+bottom controls.
+
+| Sample | What to inspect |
+| --- | --- |
+| Insolvency Service annual report · Word | Cover graphics, table of contents, and multi-page financial tables |
+| Microsoft sales dashboard · Excel | Dense order data, worksheets, filters, and dashboard charts |
+| NASA IXPE mission · PowerPoint | Layered imagery, charts, and slide navigation |
+| Insolvency Service annual report · PDF | Page jumps, zoom, and rendered text and charts across 137 pages |
+
+Build the [Flutter demo](flutter/README.md), or use the native build steps below.
+
+### iOS demo
+
+Use Xcode, XcodeGen, Python 3.11+, and an iPhone on iOS 17 or later. The engine
+build uses the iPhoneOS toolchain, GNU Make, and the upstream build dependencies.
+Start with [LibreOffice 26.2.7.3](https://github.com/LibreOffice/core/tree/libreoffice-26.2.7.3).
 
 ```sh
 ./scripts/build-ios-office-runtime.sh /path/to/libreoffice-26.2.7.3
@@ -81,15 +139,15 @@ xcodegen generate --spec ios/project.yml
 open ios/OpenPane.xcodeproj
 ```
 
-In Xcode, select a signing team for the `OpenPaneDemo` target, select the physical iPhone, and run the `OpenPaneDemo` scheme. The staged runtime in `ios/Runtime` references the built LibreOffice source tree. Keep that tree at its original location while building the app.
+Select a signing team and a physical iPhone in Xcode, then run `OpenPaneDemo`.
+The staged runtime in `ios/Runtime` references the built LibreOffice tree, so
+keep that tree at its original path.
 
-The `OpenPane` framework exposes `OfficeFilePreview(file: localURL)` as a SwiftUI view. It links the `OpenPaneRuntime` framework, which contains the engine and its resources. The shipped engine configuration targets iPhoneOS ARM64.
+### Android demo
 
-## Android Demo
-
-Use JDK 17, Android SDK 35, the Android NDK version declared in `android/preview/build.gradle.kts`, and an ARM64 phone or emulator running Android 12 or later.
-
-Build and stage the patched Android runtime from the LibreOffice 26.2.7.3 source tree, then build the demo:
+Use JDK 17, Android SDK 35, the NDK version declared in
+`android/preview/build.gradle.kts`, and an ARM64 device or emulator on Android
+12 or later.
 
 ```sh
 scripts/build-android-office-runtime.sh /path/to/libreoffice-source /path/to/android-sdk /path/to/android-ndk
@@ -99,8 +157,15 @@ cd android
 adb install -r demo/build/outputs/apk/debug/demo-debug.apk
 ```
 
-Open **OpenPane** on the device. The Android library module `:preview` exposes the Compose function `OfficePreview(file)`. Its host can copy a document picked through Android's file picker into the app cache before passing it to the view.
+Keep the engine source tree for incremental builds. The Flutter demo can reuse
+the staged Android runtime. The staging script also accepts the
+[checksummed LibreOffice Viewer APK](https://f-droid.org/repo/org.documentfoundation.libreoffice_135.apk).
+Use the patched source build for complete Writer pagination and
+resolution-aware PDF tiles.
 
-The source build provides complete Writer pagination before page navigation and renders PDF tiles at the requested resolution. Keep the source build directory for incremental engine builds and reuse the staged runtime for Flutter. The preparation script also accepts the [pinned LibreOffice Viewer APK](https://f-droid.org/repo/org.documentfoundation.libreoffice_135.apk) and checks its SHA-256 before extraction.
+## Releases and licenses
 
-See [third-party notices](THIRD_PARTY_NOTICES.md) for runtime and sample provenance.
+See the [release workflow](docs/release.md) for preparing runtime bundles and
+publishing a version tag. OpenPane code uses [Apache-2.0](LICENSE).
+LibreOfficeKit, bundled fonts, and sample files have their own terms.
+[Third-party notices](THIRD_PARTY_NOTICES.md)
