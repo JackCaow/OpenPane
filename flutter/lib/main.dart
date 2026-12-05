@@ -1,9 +1,7 @@
-import 'package:file_selector/file_selector.dart';
+import 'package:file_selector/file_selector.dart' hide XFile;
 import 'package:flutter/material.dart';
 
-import 'office_engine.dart';
-import 'office_input.dart';
-import 'office_preview.dart';
+import 'package:openpane/openpane.dart';
 
 void main() => runApp(const OpenPaneDemo());
 

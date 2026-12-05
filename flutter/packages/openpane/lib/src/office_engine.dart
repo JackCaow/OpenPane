@@ -57,7 +57,10 @@ class _NativeOffice {
   _NativeOffice()
     : library = Platform.isAndroid
           ? DynamicLibrary.open('libopenpane_ffi.so')
-          : DynamicLibrary.process();
+          : DynamicLibrary.open(
+              '${File(Platform.resolvedExecutable).parent.path}'
+              '/Frameworks/OpenPaneRuntime.framework/OpenPaneRuntime',
+            );
 
   final DynamicLibrary library;
 

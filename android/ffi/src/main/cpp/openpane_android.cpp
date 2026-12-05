@@ -63,7 +63,7 @@ LibreOfficeKit* initializeEngine(JNIEnv* env) {
 }  // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_org_openpane_ffi_openpane_1flutter_1demo_OpenPaneRuntime_configureNative(
+Java_org_openpane_runtime_OpenPaneRuntime_configureNative(
     JNIEnv* env, jobject, jstring dataDirectory, jstring cacheDirectory, jstring apk, jobject assets) {
     std::lock_guard<std::mutex> lock(runtimeMutex);
     if (runtime.vm) return JNI_TRUE;

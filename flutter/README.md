@@ -27,15 +27,18 @@ Prepare the LibreOfficeKit runtimes using the
 inputs and bundles the engine resources in its own app.
 
 ```sh
+scripts/package-apple-sdk.sh dist/apple
+ln -s ../../../../../dist/apple/OpenPaneRuntime.xcframework \
+  flutter/packages/openpane/ios/openpane/OpenPaneRuntime.xcframework
 cd flutter
 flutter pub get
 flutter build apk --release --target-platform android-arm64
-flutter build ios --release --no-codesign
+FLUTTER_SWIFT_PACKAGE_MANAGER=true flutter build ios --release --no-codesign
 ```
 
 Android defaults to `../runtime/android-pdf-tiled` and accepts the Gradle
-`openpane.officeRuntime` and `openpane.lokIncludeDir` properties. iOS links
-the staged iPhoneOS runtime from `../ios/Runtime`. Sign the iPhoneOS app
+`openpane.officeRuntime` and `openpane.lokIncludeDir` properties. iOS uses
+the locally packaged runtime XCFramework through the plugin. Sign the iPhoneOS app
 before installation. Supported devices are Android 12+ ARM64 and iOS 17+
 ARM64. The iPhone Simulator engine is outside this demo.
 

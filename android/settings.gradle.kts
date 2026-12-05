@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "OpenPane"
-include(":preview", ":demo")
+include(":runtime", ":ffi", ":preview", ":demo")

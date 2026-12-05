@@ -19,28 +19,28 @@ targets:
           - "*.h"
       - { path: OpenPane/OpenPane.h, headerVisibility: public }
       - { path: OpenPane/OpenPaneLibreOfficeDocument.h, headerVisibility: public }
+    dependencies:
+      - { target: OpenPaneRuntime, embed: false }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.openpane.ios
         GENERATE_INFOPLIST_FILE: YES
         DEFINES_MODULE: YES
-        MACH_O_TYPE: staticlib
-        SKIP_INSTALL: YES
-  OpenPaneDemo:
-    type: application
+        MACH_O_TYPE: mh_dylib
+        OTHER_LDFLAGS: -lz -lc++
+        SKIP_INSTALL: NO
+        BUILD_LIBRARY_FOR_DISTRIBUTION: YES
+  OpenPaneRuntime:
+    type: framework
     platform: iOS
     configFiles:
       Debug: Runtime/Runtime.xcconfig
       Release: Runtime/Runtime.xcconfig
-    dependencies:
-      - { target: OpenPane, embed: false }
     sources:
-      - path: Demo
-      - { path: ../samples/Insolvency-Annual-Report.docx, buildPhase: resources }
-      - { path: ../samples/Microsoft-Sales-Dashboard.xlsx, buildPhase: resources }
-      - { path: ../samples/NASA-IXPE-Mission.pptx, buildPhase: resources }
-      - { path: ../samples/Insolvency-Annual-Report.pdf, buildPhase: resources }
-      # The iOS LibreOffice bootstrap resolves these paths relative to the app bundle.
+      - { path: RuntimeBridge/OpenPaneRuntime.mm }
+      - { path: RuntimeBridge/OpenPaneRuntime.h, headerVisibility: public }
+      - { path: ../ffi/native/openpane_ffi.cpp }
+      - { path: ../ffi/native/openpane_ffi.h, headerVisibility: public }
       - { path: Runtime/Resources/ICU.dat, buildPhase: resources }
       - { path: Runtime/Resources/rc, buildPhase: resources }
       - { path: Runtime/Resources/fundamentalrc, buildPhase: resources }
@@ -55,7 +55,28 @@ targets:
       - { path: Runtime/Resources/OfficePreviewLicense.txt, buildPhase: resources }
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.openpane.runtime.ios
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        MACH_O_TYPE: mh_dylib
+        SKIP_INSTALL: NO
+        EXPORTED_SYMBOLS_FILE: RuntimeBridge/exports.txt
+  OpenPaneDemo:
+    type: application
+    platform: iOS
+    dependencies:
+      - { target: OpenPane, embed: true }
+      - { target: OpenPaneRuntime, embed: true }
+    sources:
+      - path: Demo
+      - { path: ../samples/Insolvency-Annual-Report.docx, buildPhase: resources }
+      - { path: ../samples/Microsoft-Sales-Dashboard.xlsx, buildPhase: resources }
+      - { path: ../samples/NASA-IXPE-Mission.pptx, buildPhase: resources }
+      - { path: ../samples/Insolvency-Annual-Report.pdf, buildPhase: resources }
+    settings:
+      base:
         PRODUCT_BUNDLE_IDENTIFIER: org.openpane.demo.ios
+        OTHER_LDFLAGS: $(inherited) -lz
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: OpenPane
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
@@ -66,3 +87,11 @@ schemes:
     build:
       targets:
         OpenPaneDemo: all
+  OpenPane:
+    build:
+      targets:
+        OpenPane: all
+  OpenPaneRuntime:
+    build:
+      targets:
+        OpenPaneRuntime: all

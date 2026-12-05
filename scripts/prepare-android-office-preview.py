@@ -87,10 +87,13 @@ def main() -> None:
         library = args.input / "android/jniLibs/arm64-v8a/liblo-native-code.so"
         registry = args.input / "android/source/assets_strippedUI/share/registry/main.xcd"
         unpacked = args.input / "android/source/assets/unpack/program/udkapi.rdb"
-        if not all(path.is_file() for path in (library, registry, unpacked)):
-            parser.error("the source tree is missing its native runtime or generated Android assets")
+        upstream_license = args.input / "instdir/LICENSE"
+        upstream_notice = args.input / "instdir/NOTICE"
+        if not all(path.is_file() for path in (library, registry, unpacked, upstream_license, upstream_notice)):
+            parser.error("the source tree is missing its native runtime, generated Android assets, or license files")
         with library.open("rb") as binary:
             provenance += f"Locally built liblo-native-code.so SHA-256: {hashlib.file_digest(binary, 'sha256').hexdigest()}\n"
+        provenance += "Build-specific third-party terms and attributions: UPSTREAM-LICENSE.txt and UPSTREAM-NOTICE.txt.\n"
     else:
         expected = args.source_build_sha256 or APK_SHA256
         with args.input.open("rb") as source:
@@ -110,6 +113,10 @@ def main() -> None:
         else:
             extract_runtime(args.input, runtime)
         finish_runtime(runtime, provenance)
+        if source_tree:
+            notices = runtime / "assets/libreofficekit"
+            shutil.copyfile(upstream_license, notices / "UPSTREAM-LICENSE.txt")
+            shutil.copyfile(upstream_notice, notices / "UPSTREAM-NOTICE.txt")
         if args.samples is not None:
             samples = runtime / "assets/office-preview-samples"
             samples.mkdir()

@@ -12,3 +12,10 @@ __pycache__/
 /android/**/build/
 
 /runtime/
+
+/dist/
+
+.cxx/
+.build/
+/flutter/packages/openpane/ios/openpane/OpenPaneRuntime.xcframework
+/flutter/packages/openpane/pubspec.lock

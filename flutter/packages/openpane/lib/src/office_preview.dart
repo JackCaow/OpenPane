@@ -11,7 +11,7 @@ import 'office_engine.dart';
 import 'office_input.dart';
 
 class OfficePreview extends StatefulWidget {
-  const OfficePreview({super.key, required this.input, required this.custom});
+  const OfficePreview({super.key, required this.input, this.custom = false});
 
   final OfficeInput input;
   final bool custom;

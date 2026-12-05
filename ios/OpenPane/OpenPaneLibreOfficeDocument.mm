@@ -2,21 +2,14 @@
 
 #if defined(OPENPANE_LIBREOFFICE_ENABLED) && OPENPANE_LIBREOFFICE_ENABLED
 
-#ifndef IOS
-#define IOS 1
-#endif
-#ifndef LOK_USE_UNSTABLE_API
 #define LOK_USE_UNSTABLE_API
-#endif
-#ifndef DISABLE_DYNLOADING
-#define DISABLE_DYNLOADING 1
-#endif
-
+#include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
-#include <LibreOfficeKit/LibreOfficeKitInit.h>
-extern "C" {
-#include <native-code.h>
-}
+
+extern "C" LibreOfficeKit *op_platform_engine();
+extern "C" bool op_ios_runtime_available(void);
+extern "C" void op_lock_engine(void);
+extern "C" void op_unlock_engine(void);
 
 #include <algorithm>
 #include <cerrno>
@@ -53,46 +46,21 @@ dispatch_queue_t officeQueue() {
     return queue;
 }
 
+struct EngineAccess {
+    EngineAccess() { op_lock_engine(); }
+    ~EngineAccess() { op_unlock_engine(); }
+};
+
 void onOfficeQueue(dispatch_block_t work) {
-    if (dispatch_get_specific(officeQueueKey)) {
+    dispatch_block_t lockedWork = ^{
+        EngineAccess access;
         work();
+    };
+    if (dispatch_get_specific(officeQueueKey)) {
+        lockedWork();
     } else {
-        dispatch_sync(officeQueue(), work);
+        dispatch_sync(officeQueue(), lockedWork);
     }
-}
-
-bool hasRuntime() {
-    NSBundle *bundle = NSBundle.mainBundle;
-    for (NSString *name in @[@"ICU.dat", @"rc", @"fundamentalrc", @"offapi.rdb", @"services.rdb"]) {
-        if (![NSFileManager.defaultManager isReadableFileAtPath:[bundle.bundlePath stringByAppendingPathComponent:name]]) {
-            return false;
-        }
-    }
-    return true;
-}
-
-LibreOfficeKit *officeEngine() {
-    static LibreOfficeKit *engine;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSURL *root = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory
-                                                          inDomains:NSUserDomainMask].firstObject;
-        NSURL *profile = [root URLByAppendingPathComponent:@"OpenPaneLibreOfficeKit" isDirectory:YES];
-        if (!profile || ![NSFileManager.defaultManager createDirectoryAtURL:profile
-                                               withIntermediateDirectories:YES attributes:nil error:nil]) {
-            return;
-        }
-        // iOS bootstrap resolves both its rc files and $APP_DATA_DIR from the app root.
-        // An explicit profile argument would also override BRAND_BASE_DIR with its parent.
-        if (setenv("UserInstallation", profile.absoluteString.UTF8String, 1) != 0 ||
-            setenv("PDFIMPORT_RESOLUTION_DPI", "160", 1) != 0 ||
-            setenv("LOK_HOST_ALLOWLIST", "a^", 1) != 0 ||
-            setenv("LOK_ALLOWED_EXTREF_PATHS", "", 1) != 0) {
-            return;
-        }
-        engine = lok_init_2(nullptr, nullptr);
-    });
-    return engine;
 }
 
 NSData *boundedFile(NSURL *file) {
@@ -415,11 +383,11 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
 }
 
 + (BOOL)runtimeAvailable {
-    return hasRuntime();
+    return op_ios_runtime_available();
 }
 
 + (instancetype)openFile:(NSURL *)file extension:(NSString *)suffix {
-    if (!hasRuntime()) return nil;
+    if (!op_ios_runtime_available()) return nil;
     OfficeFormat format;
     LibreOfficeKitDocumentType type;
     if ([suffix isEqualToString:@"docx"]) {
@@ -459,7 +427,7 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
 
     __block OpenPaneLibreOfficeDocument *result;
     onOfficeQueue(^{
-        LibreOfficeKit *engine = officeEngine();
+        LibreOfficeKit *engine = op_platform_engine();
         if (!engine || !LIBREOFFICEKIT_HAS(engine, documentLoadWithOptions)) return;
         LibreOfficeKitDocument *document = engine->pClass->documentLoadWithOptions(
             engine, source.absoluteString.UTF8String, "EnableMacrosExecution=false,Batch=true");
@@ -527,6 +495,7 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
     LibreOfficeKitDocument *document = _document;
     NSURL *directory = _directory;
     dispatch_async(officeQueue(), ^{
+        EngineAccess access;
         document->pClass->destroy(document);
         [NSFileManager.defaultManager removeItemAtURL:directory error:nil];
     });

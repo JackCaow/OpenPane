@@ -24,3 +24,7 @@ plugins {
 }
 
 include(":app")
+
+include(":openpane-sdk-runtime", ":openpane-sdk-ffi")
+project(":openpane-sdk-runtime").projectDir = file("../../android/runtime")
+project(":openpane-sdk-ffi").projectDir = file("../../android/ffi")

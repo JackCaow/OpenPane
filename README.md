@@ -50,6 +50,25 @@ current zero-based index, item count, current sheet name when applicable,
 `goTo(index)`, and `resetZoom()`. Treat the control value as a snapshot of the
 same preview and read the new value after a gesture or command updates it.
 
+## Install the SDK
+
+- **Flutter** — `flutter pub add openpane`. Enable Swift Package Manager in
+  the Flutter host for iOS. Android resolves the runtime from Maven Central.
+- **Android / Jetpack Compose** — add
+  `implementation("io.github.jackcaow:openpane-preview:0.1.0")` with
+  `mavenCentral()` in your dependency repositories.
+- **iOS / SwiftPM** — add `https://github.com/JackCaow/OpenPane.git` from
+  version `0.1.0` and select the `OpenPane` library product.
+- **iOS / CocoaPods** — use the versioned podspec hosted on GitHub.
+
+```ruby
+pod 'OpenPane', :podspec => 'https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.0/OpenPane.podspec'
+```
+
+The distributed engine supports ARM64 iPhones on iOS 17+ and ARM64 Android
+devices on Android 12+. See [registry setup and release status](docs/release.md)
+and the [versioned downloads](https://github.com/JackCaow/OpenPane/releases).
+
 ## iOS Demo
 
 Use Xcode, XcodeGen, Python 3.11 or later, and an iPhone running iOS 17 or later. The engine build uses the LibreOffice iPhoneOS toolchain, GNU Make, and the upstream build dependencies. Start with [LibreOffice 26.2.7.3](https://github.com/LibreOffice/core/tree/libreoffice-26.2.7.3).
@@ -63,7 +82,7 @@ open ios/OpenPane.xcodeproj
 
 In Xcode, select a signing team for the `OpenPaneDemo` target, select the physical iPhone, and run the `OpenPaneDemo` scheme. The staged runtime in `ios/Runtime` references the built LibreOffice source tree. Keep that tree at its original location while building the app.
 
-The static `OpenPane` framework exposes `OfficeFilePreview(file: localURL)` as a SwiftUI view. The sample app's target shows the required linker settings and app-bundle resource layout. The shipped engine configuration targets iPhoneOS ARM64.
+The `OpenPane` framework exposes `OfficeFilePreview(file: localURL)` as a SwiftUI view. It links the `OpenPaneRuntime` framework, which contains the engine and its resources. The shipped engine configuration targets iPhoneOS ARM64.
 
 ## Android Demo
 

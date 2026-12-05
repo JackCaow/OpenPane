@@ -94,6 +94,9 @@ bool selectPart(OpenPaneDocument* preview, int part) {
 }
 }  // namespace
 
+extern "C" OP_EXPORT void op_lock_engine() { engineMutex.lock(); }
+extern "C" OP_EXPORT void op_unlock_engine() { engineMutex.unlock(); }
+
 extern "C" OP_EXPORT OpenPaneDocument* op_open_document(const char* absolute_path) {
     const int type = expectedType(absolute_path);
     if (type == LOK_DOCTYPE_OTHER || !isLocalDocument(absolute_path, type)) return nullptr;

@@ -6,7 +6,11 @@ The preview modules integrate LibreOfficeKit 26.2.7.3. See [LibreOffice licensin
 
 The source runtime build applies the patches in `scripts/`. `build-ios-office-runtime.sh` also applies iOS-specific source edits. `libreoffice_preview_config.py` applies the preview policy to the staged registry. Keep these inputs and the matching upstream source available when distributing builds that include the runtime. The runtime includes dependencies and resources under their own licenses. Use the notices for the exact runtime build.
 
-The pinned Android Viewer build has [corresponding source](https://f-droid.org/repo/org.documentfoundation.libreoffice_135_src.tar.gz) and a [build log](https://f-droid.org/repo/org.documentfoundation.libreoffice_135.log.gz). The iOS preparation script copies available upstream license notices into the runtime resources.
+The source-build preparation scripts copy LibreOffice's generated license and notice files into the Android and iOS runtime resources. These files describe the third-party components selected by each build. The pinned Android Viewer build has [corresponding source](https://f-droid.org/repo/org.documentfoundation.libreoffice_135_src.tar.gz) and a [build log](https://f-droid.org/repo/org.documentfoundation.libreoffice_135.log.gz).
+
+## Bundled fonts
+
+The source builds package Liberation 2.1.5 under the SIL Open Font License and Liberation Sans Narrow 1.07.6 under the Liberation Font License (GPL version 2 with font exceptions). The Narrow release provides its editable font sources and license files alongside the compiled fonts. See [Liberation 2.1.5](https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5) and [Liberation Sans Narrow 1.07.6](https://github.com/liberationfonts/liberation-sans-narrow/releases/tag/1.07.6).
 
 ## Samples
 

@@ -1,4 +1,4 @@
-package org.openpane.ffi.openpane_flutter_demo
+package org.openpane.runtime
 
 import android.content.Context
 import android.content.res.AssetManager
@@ -6,7 +6,7 @@ import android.util.Log
 import java.io.File
 import java.io.IOException
 
-internal object OpenPaneRuntime {
+object OpenPaneRuntime {
     private var ready = false
 
     @Synchronized

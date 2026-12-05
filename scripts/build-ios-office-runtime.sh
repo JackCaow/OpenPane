@@ -76,7 +76,7 @@ replace_once(Path("bin/lo-all-static-libs"), nss_objects, nss_objects + "\n" + s
 PY
 
 # Apply the iOS renderer and shared pagination and tiling changes.
-for patch_name in libreofficekit-ios-quartz.patch libreofficekit-ios-coretext-fonts.patch libreofficekit-ios-symbol-encoding.patch libreofficekit-pdf-tile-resolution.patch libreofficekit-writer-page-layout.patch; do
+for patch_name in libreofficekit-ios-quartz.patch libreofficekit-ios-coretext-fonts.patch libreofficekit-ios-symbol-encoding.patch libreofficekit-ios-resource-bundle.patch libreofficekit-pdf-tile-resolution.patch libreofficekit-writer-page-layout.patch; do
   if ! git apply --reverse --check "$script_dir/$patch_name" 2>/dev/null; then
     git apply "$script_dir/$patch_name"
   fi

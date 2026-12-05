@@ -1,0 +1,6 @@
+.dart_tool/
+.build/
+.flutter-plugins-dependencies
+flutter_*.log
+ios/openpane/OpenPaneRuntime.xcframework
+pubspec.lock

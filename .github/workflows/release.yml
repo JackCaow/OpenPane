@@ -1,0 +1,132 @@
+name: Publish OpenPane
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Validate a prepared SDK version without publishing
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openpane-release-${{ github.event.inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          version="${REQUESTED_VERSION:-${GITHUB_REF_NAME#v}}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Download prepared artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p prepared
+          gh release download "runtime-v$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --dir prepared --pattern '*.zip' --pattern SHA256SUMS --pattern SOURCE_COMMIT
+          test "$(cat prepared/SOURCE_COMMIT)" = "$(git rev-parse HEAD)"
+          python3 scripts/verify-release-artifacts.py prepared "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prepared-release
+          path: prepared/
+          if-no-files-found: error
+
+  github:
+    if: github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: prepared-release
+          path: prepared
+      - name: Publish versioned SDK downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            while IFS= read -r asset; do
+              name="${asset##*/}"
+              local_digest="sha256:$(sha256sum "$asset" | cut -d' ' -f1)"
+              remote_digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
+                jq -r --arg name "$name" '.assets[] | select(.name == $name) | .digest')
+              test "$local_digest" = "$remote_digest"
+            done < <(find prepared -maxdepth 1 -type f -print)
+          else
+            gh release create "$tag" prepared/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi
+
+  maven:
+    if: github.event_name == 'push' && vars.OPENPANE_MAVEN_CENTRAL == 'true'
+    needs: [verify, github]
+    environment: maven-central
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: prepared-release
+          path: prepared
+      - name: Sign and upload to Maven Central
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          CENTRAL_GPG_KEY: ${{ secrets.CENTRAL_GPG_KEY }}
+          CENTRAL_GPG_PASSPHRASE: ${{ secrets.CENTRAL_GPG_PASSPHRASE }}
+        run: scripts/publish-maven-central.sh prepared/OpenPaneMaven.zip
+
+  pub:
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      vars.OPENPANE_PUB_AUTOMATED == 'true' && needs.github.result == 'success' &&
+      (needs.maven.result == 'success' || needs.maven.result == 'skipped')
+    needs: [verify, github, maven]
+    environment: pub.dev
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: flutter/packages/openpane
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.6'
+          channel: stable
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.11.4'
+      - name: Verify the Android dependency is available
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          for module in runtime ffi preview; do
+            curl --fail --silent --show-error --head --output /dev/null --retry 6 --retry-delay 10 --retry-all-errors \
+              "https://repo.maven.apache.org/maven2/io/github/jackcaow/openpane-$module/$VERSION/openpane-$module-$VERSION.pom"
+          done
+      - run: flutter pub get
+      - run: flutter pub publish --force

@@ -1,4 +1,0 @@
-OPENPANE_RUNTIME = $(SRCROOT)/../../ios/Runtime
-CLANG_CXX_LANGUAGE_STANDARD = c++20
-HEADER_SEARCH_PATHS = $(inherited) "$(OPENPANE_RUNTIME)/Headers" "$(OPENPANE_RUNTIME)/Config" "$(OPENPANE_RUNTIME)/Registration"
-OTHER_LDFLAGS[sdk=iphoneos*] = $(inherited) -filelist "$(OPENPANE_RUNTIME)/StaticLibraries.txt" -lc++ -lz -liconv -lsqlite3 -framework CoreFoundation -framework CoreGraphics -framework CoreText -framework Foundation -framework MobileCoreServices -framework UIKit

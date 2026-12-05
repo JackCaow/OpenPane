@@ -1,0 +1,38 @@
+--- a/sal/rtl/bootstrap.cxx
++++ b/sal/rtl/bootstrap.cxx
+@@ -216,7 +216,10 @@
+     // directory. Apps are self-contained anyway, there is no
+     // possibility to have several "applications" in the same
+     // installation location with different inifiles.
+-    const char *inifile = [[@"vnd.sun.star.pathname:" stringByAppendingString: [[[NSBundle mainBundle] bundlePath] stringByAppendingPathComponent: (overriding ? @"fundamental.override.ini" : @"rc")]] UTF8String];
++    const char* runtime = ::getenv("OPENPANE_RUNTIME_DIR");
++    NSString* bundlePath = runtime ? [NSString stringWithUTF8String:runtime] : [[NSBundle mainBundle] bundlePath];
++    const char* inifile = [[@"vnd.sun.star.pathname:" stringByAppendingString:
++        [bundlePath stringByAppendingPathComponent:(overriding ? @"fundamental.override.ini" : @"rc")]] UTF8String];
+     fileName = OUString(inifile, strlen(inifile), RTL_TEXTENCODING_UTF8);
+     resolvePathnameUrl(&fileName);
+ #elif defined ANDROID
+@@ -519,7 +522,10 @@
+ #ifdef IOS
+     if (key == "APP_DATA_DIR")
+     {
+-        const char *app_data_dir = [[[[NSBundle mainBundle] bundlePath] stringByAddingPercentEncodingWithAllowedCharacters: [NSCharacterSet URLPathAllowedCharacterSet]] UTF8String];
++        const char* runtime = ::getenv("OPENPANE_RUNTIME_DIR");
++        NSString* bundlePath = runtime ? [NSString stringWithUTF8String:runtime] : [[NSBundle mainBundle] bundlePath];
++        const char* app_data_dir = [[bundlePath stringByAddingPercentEncodingWithAllowedCharacters:
++            [NSCharacterSet URLPathAllowedCharacterSet]] UTF8String];
+         rtl_uString_assign(
+             value, OUString(app_data_dir, strlen(app_data_dir), RTL_TEXTENCODING_UTF8).pData);
+         return true;
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -8500,7 +8500,8 @@
+ #ifdef IOS
+     // A LibreOffice-using iOS app should have the ICU data file in the app bundle. Initialize ICU
+     // to use that.
+-    NSString *bundlePath = [[NSBundle mainBundle] bundlePath];
++    const char* runtime = ::getenv("OPENPANE_RUNTIME_DIR");
++    NSString* bundlePath = runtime ? [NSString stringWithUTF8String:runtime] : [[NSBundle mainBundle] bundlePath];
+ 
+     int fd = open([[bundlePath stringByAppendingPathComponent:@"ICU.dat"] UTF8String], O_RDONLY);
+     if (fd == -1)
