@@ -8,6 +8,8 @@ OpenPane renders original documents on-device with LibreOfficeKit. Give it a
 readable local file and display it in Flutter, Jetpack Compose, or SwiftUI.
 
 [Flutter package](https://pub.dev/packages/openpane) ·
+[Install](#install-and-open-a-file) ·
+[Device preview](#on-device-preview) ·
 [SDK releases](https://github.com/JackCaow/OpenPane/releases) ·
 [Try the demos](#try-the-demos)
 
@@ -23,6 +25,15 @@ readable local file and display it in Flutter, Jetpack Compose, or SwiftUI.
 The Flutter viewer keeps rendered Word and PDF tiles near the viewport. It
 reuses recent detail when you reverse direction and renders fresh tiles at
 higher zoom levels.
+
+## On-device preview
+
+Captured on a Xiaomi phone running the Flutter demo. The clip shows the
+annual report's Word pages, grid panning and sheet switching in the Excel sales
+workbook, thumbnail navigation in NASA's IXPE presentation, and 200% zoom on
+a table in the annual report PDF.
+
+![Xiaomi recording of Word page scrolling, Excel worksheets, PowerPoint slide navigation, and PDF zoom](docs/images/openpane-device-preview.gif)
 
 ## Install and open a file
 
