@@ -30,7 +30,7 @@ their Maven coordinates.
    and push the release inputs. Record that commit and verify the bundle.
 
    ```sh
-   VERSION=0.1.1
+   VERSION=0.1.2
    git rev-parse HEAD > dist/prepared/SOURCE_COMMIT
    python3 scripts/verify-release-artifacts.py dist/prepared "$VERSION"
    gh release create "runtime-v$VERSION" --draft --target "$(git rev-parse HEAD)" \

@@ -1,3 +1,7 @@
+## 0.1.2
+
+- Enable tag-triggered publishing to pub.dev with the existing ARM64 runtime.
+
 ## 0.1.1
 
 - Distribute the Android ARM64 runtime and bridge through JitPack.
