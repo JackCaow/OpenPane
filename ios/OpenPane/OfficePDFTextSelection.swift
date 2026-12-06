@@ -2,7 +2,7 @@ import PDFKit
 import UIKit
 
 /// Reads the original PDF's text layer over the pages drawn by LibreOfficeKit.
-final class OfficePDFTextSelection: NSObject, UIGestureRecognizerDelegate, UIEditMenuInteractionDelegate {
+final class OfficePDFTextSelection: NSObject, UIGestureRecognizerDelegate {
     private struct Selection {
         let pageIndex: Int
         let word: NSRange
@@ -15,7 +15,7 @@ final class OfficePDFTextSelection: NSObject, UIGestureRecognizerDelegate, UIEdi
     private weak var viewport: UIScrollView?
     private weak var paper: UIView?
     private lazy var document = PDFDocument(url: file)
-    private lazy var menu = UIEditMenuInteraction(delegate: self)
+    private var editMenu: UIInteraction?
     private let highlight = CAShapeLayer()
     private var selection: Selection?
     private var menuID: UUID?
@@ -31,7 +31,15 @@ final class OfficePDFTextSelection: NSObject, UIGestureRecognizerDelegate, UIEdi
 
         highlight.fillColor = UIColor.systemBlue.withAlphaComponent(0.25).cgColor
         paper.layer.addSublayer(highlight)
-        viewport.addInteraction(menu)
+        if #available(iOS 16, *) {
+            let menu = UIEditMenuInteraction(delegate: self)
+            editMenu = menu
+            viewport.addInteraction(menu)
+        } else {
+            NotificationCenter.default.addObserver(self, selector: #selector(legacyMenuDidHide(_:)),
+                                                   name: UIMenuController.didHideMenuNotification,
+                                                   object: UIMenuController.shared)
+        }
 
         let press = UILongPressGestureRecognizer(target: self, action: #selector(selectText(_:)))
         viewport.addGestureRecognizer(press)
@@ -47,13 +55,39 @@ final class OfficePDFTextSelection: NSObject, UIGestureRecognizerDelegate, UIEdi
         selection != nil
     }
 
+    private var selectedText: String? {
+        guard let text = selection?.text.string,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
+    }
+
+    var canCopy: Bool { selectedText != nil }
+
+    func copyText() {
+        guard let text = selectedText else { return }
+        UIPasteboard.general.string = text
+        clear()
+    }
+
     @objc func clear() {
         selection = nil
         highlight.path = nil
-        if menuID != nil {
-            menuID = nil
-            menu.dismissMenu()
+        if #available(iOS 16, *) {
+            if menuID != nil {
+                menuID = nil
+                (editMenu as? UIEditMenuInteraction)?.dismissMenu()
+            }
+        } else if let viewport, viewport.isFirstResponder {
+            viewport.resignFirstResponder()
+            if UIMenuController.shared.isMenuVisible {
+                UIMenuController.shared.hideMenu(from: viewport)
+            }
         }
+    }
+
+    @objc private func legacyMenuDidHide(_ notification: Notification) {
+        guard viewport?.isFirstResponder == true else { return }
+        clear()
     }
 
     @objc private func selectText(_ gesture: UILongPressGestureRecognizer) {
@@ -88,14 +122,23 @@ final class OfficePDFTextSelection: NSObject, UIGestureRecognizerDelegate, UIEdi
             self.selection = selection
             drawSelection(text, on: page, transform: transform)
         case .ended:
-            guard let text = selection?.text.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            guard canCopy else {
                 clear()
                 return
             }
-            let id = UUID()
-            menuID = id
-            menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: id as NSUUID,
-                                                               sourcePoint: gesture.location(in: viewport)))
+            if #available(iOS 16, *) {
+                let id = UUID()
+                menuID = id
+                (editMenu as? UIEditMenuInteraction)?.presentEditMenu(with: UIEditMenuConfiguration(
+                    identifier: id as NSUUID, sourcePoint: gesture.location(in: viewport)
+                ))
+            } else if viewport.becomeFirstResponder() {
+                let rect = selectionRect(in: viewport)
+                let anchor = rect.isEmpty || rect.isNull
+                    ? CGRect(origin: gesture.location(in: viewport), size: CGSize(width: 1, height: 1))
+                    : rect
+                UIMenuController.shared.showMenu(from: viewport, rect: anchor)
+            }
         case .cancelled, .failed:
             clear()
         default:
@@ -132,9 +175,17 @@ final class OfficePDFTextSelection: NSObject, UIGestureRecognizerDelegate, UIEdi
         CATransaction.commit()
     }
 
+    private func selectionRect(in viewport: UIView) -> CGRect {
+        guard let paper, let bounds = highlight.path?.boundingBoxOfPath else { return .null }
+        return paper.convert(bounds, to: viewport).intersection(viewport.bounds)
+    }
+}
+
+@available(iOS 16, *)
+extension OfficePDFTextSelection: UIEditMenuInteractionDelegate {
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
                              suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard let text = selection?.text.string else { return nil }
+        guard let text = selectedText else { return nil }
         return UIMenu(children: [UIAction(title: String(localized: "Copy"), image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
             UIPasteboard.general.string = text
             self?.clear()
@@ -142,8 +193,8 @@ final class OfficePDFTextSelection: NSObject, UIGestureRecognizerDelegate, UIEdi
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
-        guard let paper, let viewport, let bounds = highlight.path?.boundingBoxOfPath else { return .null }
-        return paper.convert(bounds, to: viewport).intersection(viewport.bounds)
+        guard let viewport else { return .null }
+        return selectionRect(in: viewport)
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, willDismissMenuFor configuration: UIEditMenuConfiguration,

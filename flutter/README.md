@@ -57,13 +57,13 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 ### iOS
 
-Use an ARM64 iPhone on iOS 17 or later. Run the following from the repository
-root with a prepared iPhoneOS runtime. Select a signing team before installing
-the app on the iPhone.
+Use an ARM64 iPhone on iOS 15 or later. Run the following from the repository
+root with the iPhoneOS runtime built for iOS 15. Select a signing team before
+installing the app on the iPhone.
 
 ```sh
-scripts/package-apple-sdk.sh dist/apple
-ln -s ../../../../../dist/apple/OpenPaneRuntime.xcframework \
+scripts/package-apple-sdk.sh dist/apple-ios15
+ln -s ../../../../../dist/apple-ios15/OpenPaneRuntime.xcframework \
   flutter/packages/openpane/ios/openpane/OpenPaneRuntime.xcframework
 cd flutter
 flutter pub get

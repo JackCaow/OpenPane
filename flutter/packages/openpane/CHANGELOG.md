@@ -1,3 +1,10 @@
+## 0.1.4
+
+- Lower the ARM64 iPhone deployment target to iOS 15 and retain the bundled fonts and ICU data.
+- Render saved Excel PivotChart series on iOS.
+
+The builds were exercised on iOS 27.2.1. Runtime validation on iOS 15 is pending.
+
 ## 0.1.3
 
 - Support Android 10 (API 29) on ARM64.

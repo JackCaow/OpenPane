@@ -18,10 +18,10 @@ their Maven coordinates.
 3. Build the release archives from that checkout.
 
    ```sh
-   scripts/package-apple-sdk.sh dist/apple
+   scripts/package-apple-sdk.sh dist/apple-ios15
    scripts/package-android-sdk.sh runtime/android-api29 dist/android
    mkdir -p dist/prepared
-   cp dist/apple/*.zip dist/android/OpenPaneMaven.zip dist/prepared/
+   cp dist/apple-ios15/*.zip dist/android/OpenPaneMaven.zip dist/prepared/
    (cd dist/prepared && shasum -a 256 *.zip > SHA256SUMS)
    ```
 
@@ -30,7 +30,7 @@ their Maven coordinates.
    and push the release inputs. Record that commit and verify the bundle.
 
    ```sh
-   VERSION=0.1.3
+   VERSION=0.1.4
    git rev-parse HEAD > dist/prepared/SOURCE_COMMIT
    python3 scripts/verify-release-artifacts.py dist/prepared "$VERSION"
    gh release create "runtime-v$VERSION" --draft --target "$(git rev-parse HEAD)" \

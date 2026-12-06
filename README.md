@@ -18,7 +18,7 @@ readable local file and display it in Flutter, Jetpack Compose, or SwiftUI.
 | Format | What readers can do |
 | --- | --- |
 | Word `.docx` | Scroll the paginated document, follow its layout, and jump to a page. |
-| Excel `.xlsx` | Switch worksheets and pan or zoom the grid with row and column headers. The Android viewer also renders saved PivotChart series. |
+| Excel `.xlsx` | Switch worksheets and pan or zoom the grid with row and column headers. The viewer also renders saved PivotChart series. |
 | PowerPoint `.pptx` | Browse slides with their original images, charts, and diagrams. |
 | PDF `.pdf` | Scroll and zoom pages. The native iOS view also lets readers long-press to select and copy text. |
 
@@ -37,7 +37,7 @@ a table in the annual report PDF.
 
 ## Install and open a file
 
-OpenPane supports **Android 10+ on ARM64** and **iOS 17+ on
+The v0.1.4 release supports **Android 10+ on ARM64** and **iOS 15+ on
 ARM64 iPhones**. The host app handles file picking or downloading and keeps the
 local file readable while the preview is open.
 
@@ -74,7 +74,7 @@ maven {
 
 ```kotlin
 dependencies {
-    implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.3")
+    implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.4")
 }
 ```
 
@@ -84,7 +84,7 @@ Call `OfficePreview(file = localFile)` from Compose after importing
 ### iOS · SwiftUI
 
 In Xcode, add the package at `https://github.com/JackCaow/OpenPane.git` from
-version `0.1.3` and select **OpenPane**.
+version `0.1.4` and select **OpenPane**.
 
 ```swift
 import OpenPane
@@ -104,7 +104,7 @@ struct ReportPreview: View {
 For CocoaPods, use the versioned podspec:
 
 ```ruby
-pod 'OpenPane', :podspec => 'https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.3/OpenPane.podspec'
+pod 'OpenPane', :podspec => 'https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.4/OpenPane.podspec'
 ```
 
 ## Customize the preview
@@ -139,7 +139,7 @@ Build the [Flutter demo](flutter/README.md), or use the native build steps below
 
 ### iOS demo
 
-Use Xcode, XcodeGen, Python 3.11+, and an iPhone on iOS 17 or later. The engine
+Use Xcode, XcodeGen, Python 3.11+, and an iPhone on iOS 15 or later. The runtime
 build uses the iPhoneOS toolchain, GNU Make, and the upstream build dependencies.
 Start with [LibreOffice 26.2.7.3](https://github.com/LibreOffice/core/tree/libreoffice-26.2.7.3).
 
@@ -153,6 +153,8 @@ open ios/OpenPane.xcodeproj
 Select a signing team and a physical iPhone in Xcode, then run `OpenPaneDemo`.
 The staged runtime in `ios/Runtime` references the built LibreOffice tree, so
 keep that tree at its original path.
+To use this build from the local Swift package, run
+`scripts/package-apple-sdk.sh dist/apple-ios15`.
 
 ### Android demo
 

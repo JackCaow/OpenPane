@@ -150,7 +150,7 @@ private struct OfficeDocumentView: View {
 
     private func worksheetTabs(_ renderer: OfficeTileRenderer) -> some View {
         ScrollViewReader { reader in
-            ScrollView(.horizontal) {
+            ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 4) {
                     ForEach(renderer.partNames.indices, id: \.self) { index in
                         Button {
@@ -177,15 +177,14 @@ private struct OfficeDocumentView: View {
                 }
                 .padding(.horizontal, 8)
             }
-            .scrollIndicators(.hidden)
-            .onChange(of: part) { _, active in reader.scrollTo(active) }
+            .onChange(of: part) { active in reader.scrollTo(active) }
         }
         .frame(height: 44)
     }
 
     private func slideStrip(_ renderer: OfficeTileRenderer) -> some View {
         ScrollViewReader { reader in
-            ScrollView(.horizontal) {
+            ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 6) {
                     ForEach(renderer.partNames.indices, id: \.self) { index in
                         Button { changePart(to: index, renderer: renderer) } label: {
@@ -208,8 +207,7 @@ private struct OfficeDocumentView: View {
                 .padding(.horizontal, 8)
                 .padding(.bottom, 4)
             }
-            .scrollIndicators(.hidden)
-            .onChange(of: part) { _, active in reader.scrollTo(active, anchor: .center) }
+            .onChange(of: part) { active in reader.scrollTo(active, anchor: .center) }
         }
         .frame(height: 66)
     }
@@ -280,7 +278,17 @@ private struct OfficeDocumentView: View {
 
 private struct OfficePreviewFailure: View {
     var body: some View {
-        ContentUnavailableView("Preview unavailable", systemImage: "doc.badge.ellipsis")
+        if #available(iOS 17, *) {
+            ContentUnavailableView("Preview unavailable", systemImage: "doc.badge.ellipsis")
+        } else {
+            VStack(spacing: 12) {
+                Image(systemName: "doc.badge.ellipsis")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                Text("Preview unavailable").font(.title3.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }
 
@@ -803,6 +811,26 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
         fatalError("OfficeScrollView is configured from an opened document")
     }
 
+    override var canBecomeFirstResponder: Bool {
+        if #unavailable(iOS 16), pdfTextSelection?.canCopy == true { return true }
+        return super.canBecomeFirstResponder
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if #unavailable(iOS 16), let pdfTextSelection, action == #selector(copy(_:)) {
+            return pdfTextSelection.canCopy
+        }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    override func copy(_ sender: Any?) {
+        if #unavailable(iOS 16), let pdfTextSelection, pdfTextSelection.canCopy {
+            pdfTextSelection.copyText()
+        } else {
+            super.copy(sender)
+        }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else { return }
@@ -982,7 +1010,7 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
                     }
                     settleTask?.cancel()
                     settleTask = Task { [weak self] in
-                        try? await Task.sleep(for: .milliseconds(95))
+                        try? await Task.sleep(nanoseconds: 95_000_000)
                         guard !Task.isCancelled, let self else { return }
                         settleTask = nil
                         renderLatest()

@@ -1,14 +1,14 @@
 Pod::Spec.new do |s|
   s.name = 'OpenPane'
-  s.version = '0.1.3'
+  s.version = '0.1.4'
   s.summary = 'Native Office and PDF previews for iOS.'
   s.homepage = 'https://github.com/JackCaow/OpenPane'
   s.license = { :type => 'Apache-2.0', :file => 'LICENSE' }
   s.author = 'JackCaow'
-  s.platform = :ios, '17.0'
+  s.platform = :ios, '15.0'
   s.source = {
     :http => "https://github.com/JackCaow/OpenPane/releases/download/v#{s.version}/OpenPaneCocoaPods.zip",
-    :sha256 => '2fd4e73989c7ac252f18f0748ad636e645f9ef4527a9d8c5be59fa17187c331b'
+    :sha256 => 'bae942281486f97b2ddee88f3b1376767cc89194d07c2faa7634d2bc5a940356'
   }
   s.default_subspec = 'Preview'
 

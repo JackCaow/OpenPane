@@ -1,6 +1,6 @@
 # OpenPane for Flutter
 
-![OpenPane banner showing document, spreadsheet, slide, and PDF previews around a phone](https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.3/docs/images/openpane-banner.webp)
+![OpenPane banner showing document, spreadsheet, slide, and PDF previews around a phone](https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.4/docs/images/openpane-banner.webp)
 
 **Embed Word, Excel, PowerPoint, and PDF previews in your Flutter app.**
 
@@ -18,7 +18,7 @@ app's file picker or download flow.
 | Format | What readers can do |
 | --- | --- |
 | Word `.docx` | Scroll through the original page layout and jump to a page. |
-| Excel `.xlsx` | Switch worksheets and pan or zoom the grid with row and column headers. Android also renders saved PivotChart series. |
+| Excel `.xlsx` | Switch worksheets and pan or zoom the grid with row and column headers. OpenPane renders saved PivotChart series. |
 | PowerPoint `.pptx` | Browse slides and jump with thumbnails. |
 | PDF `.pdf` | Scroll, jump to a page, and zoom into text and tables. |
 
@@ -30,11 +30,11 @@ at higher resolutions as you zoom.
 The Flutter demo on a Xiaomi phone shows Word scrolling, Excel worksheet
 navigation, PowerPoint thumbnails, and a PDF table at 200% zoom.
 
-![Xiaomi recording of the Flutter Word, Excel, PowerPoint, and PDF previews](https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.3/docs/images/openpane-device-preview.gif)
+![Xiaomi recording of the Flutter Word, Excel, PowerPoint, and PDF previews](https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.4/docs/images/openpane-device-preview.gif)
 
 ## Install and open a file
 
-OpenPane runs on **Android 10+ (API 29) on ARM64** and **iOS 17+ on ARM64
+OpenPane runs on **Android 10+ (API 29) on ARM64** and **iOS 15+ on ARM64
 iPhones**. Keep the local file readable while its preview is open.
 
 ```sh
@@ -88,10 +88,10 @@ Microsoft sales workbook, and NASA's IXPE presentation. **Open File** uses
 the system file picker. **Custom Preview** shows an alternate theme and
 navigation controls.
 
-[Flutter demo build instructions](https://github.com/JackCaow/OpenPane/blob/v0.1.3/flutter/README.md)
+[Flutter demo build instructions](https://github.com/JackCaow/OpenPane/blob/v0.1.4/flutter/README.md)
 
 ## Releases and licenses
 
-OpenPane uses [Apache-2.0](https://github.com/JackCaow/OpenPane/blob/v0.1.3/LICENSE).
-[Third-party notices](https://github.com/JackCaow/OpenPane/blob/v0.1.3/THIRD_PARTY_NOTICES.md)
+OpenPane uses [Apache-2.0](https://github.com/JackCaow/OpenPane/blob/v0.1.4/LICENSE).
+[Third-party notices](https://github.com/JackCaow/OpenPane/blob/v0.1.4/THIRD_PARTY_NOTICES.md)
 cover LibreOfficeKit, bundled fonts, and sample files.

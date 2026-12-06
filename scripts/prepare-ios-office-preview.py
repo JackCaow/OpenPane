@@ -44,10 +44,13 @@ def stage(source: Path, output: Path) -> None:
         for line in config.splitlines()
         if line.startswith("export ") and "=" in line
     )
-    if settings.get("OS") != "iOS" or "/iPhoneOS.platform/" not in settings.get("CC", ""):
+    compiler = settings.get("CC", "")
+    if settings.get("OS") != "iOS" or "/iPhoneOS.platform/" not in compiler:
         raise ValueError("Expected an iPhoneOS build, including device ARM64 libraries")
     if settings.get("CPUNAME") != "AARCH64":
         raise ValueError("Expected the iPhoneOS ARM64 build")
+    if "-miphoneos-version-min=15.0" not in compiler.split():
+        raise ValueError("Build the iPhoneOS runtime for iOS 15.0 before staging it")
 
     features = (source / "config_host/config_features.h").read_text(encoding="utf-8").splitlines()
     trim_resources = all(feature in features for feature in PREVIEW_FEATURES)

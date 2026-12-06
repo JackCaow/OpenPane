@@ -20,6 +20,11 @@ if [[ -z $make_path ]] && ! make_path=$(command -v gmake); then
   exit 2
 fi
 
+if [[ -f config_host.mk ]] && ! grep -Eq '^export CC=.*-miphoneos-version-min=15\.0([[:space:]]|$)' config_host.mk; then
+  # Changing the deployment target also changes which SDK symbols objects may reference.
+  "$make_path" clean-host
+fi
+
 python3 - <<'PY'
 from pathlib import Path
 
@@ -34,9 +39,10 @@ def replace_once(path, original, replacement):
 
 
 # Match the OpenPane deployment target on current iPhoneOS SDKs.
-replace_once(Path("configure.ac"),
-             "versionmin=-miphoneos-version-min=14.5",
-             "versionmin=-miphoneos-version-min=17.0")
+configure = Path("configure.ac")
+deployment_flag = "versionmin=-miphoneos-version-min="
+previous = "17.0" if deployment_flag + "17.0" in configure.read_text(encoding="utf-8") else "14.5"
+replace_once(configure, deployment_flag + previous, deployment_flag + "15.0")
 
 # This build embeds the read-only renderer, so it does not need the iOS app's
 # database connectivity. The configure flag still retains the shared UNO core.
@@ -75,8 +81,17 @@ slothy_objects = nss_objects.replace("SHLIB/*.o", "SHLIB/aarch64-gcm-slothy/*.o"
 replace_once(Path("bin/lo-all-static-libs"), nss_objects, nss_objects + "\n" + slothy_objects)
 PY
 
-# Apply the iOS renderer and shared pagination and tiling changes.
-for patch_name in libreofficekit-ios-quartz.patch libreofficekit-ios-coretext-fonts.patch libreofficekit-ios-symbol-encoding.patch libreofficekit-ios-resource-bundle.patch libreofficekit-pdf-tile-resolution.patch libreofficekit-writer-page-layout.patch; do
+# Apply the iOS renderer and shared document preview changes.
+patches=(
+  libreofficekit-ios-quartz.patch
+  libreofficekit-ios-coretext-fonts.patch
+  libreofficekit-ios-symbol-encoding.patch
+  libreofficekit-ios-resource-bundle.patch
+  libreofficekit-pdf-tile-resolution.patch
+  libreofficekit-writer-page-layout.patch
+  libreofficekit-xlsx-pivot-cache.patch
+)
+for patch_name in "${patches[@]}"; do
   if ! git apply --reverse --check "$script_dir/$patch_name" 2>/dev/null; then
     git apply "$script_dir/$patch_name"
   fi

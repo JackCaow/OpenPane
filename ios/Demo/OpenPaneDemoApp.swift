@@ -1,5 +1,6 @@
 import OpenPane
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 @main
@@ -7,6 +8,19 @@ struct OpenPaneDemoApp: App {
     var body: some Scene {
         WindowGroup {
             SampleList()
+        }
+    }
+}
+
+private struct DemoNavigation<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if #available(iOS 16, *) {
+            NavigationStack { content() }
+        } else {
+            NavigationView { content() }
+                .navigationViewStyle(.stack)
         }
     }
 }
@@ -34,7 +48,7 @@ private struct SampleList: View {
     @State private var importFailed = false
 
     var body: some View {
-        NavigationStack {
+        DemoNavigation {
             List {
                 Section("Samples") {
                     sampleRows(custom: false)
@@ -47,8 +61,10 @@ private struct SampleList: View {
                 } label: {
                     Label("Custom Preview", systemImage: "paintpalette")
                 }
-                Button("Open File", systemImage: "folder") {
+                Button {
                     showingImporter = true
+                } label: {
+                    Label("Open File", systemImage: "folder")
                 }
             }
             .navigationTitle("OpenPane")
@@ -140,54 +156,91 @@ private struct DocumentPreview: View {
     let document: PreviewDocument
     let close: () -> Void
     @State private var navyEnabled = true
+    @State private var sharing = false
 
     var body: some View {
         let themed = document.custom && navyEnabled
         let theme = themed ? Self.navy : .system
 
-        NavigationStack {
-            Group {
-                if document.custom {
-                    if let preview = OfficeFilePreview(file: document.url, theme: theme, bottomControls: {
-                        CustomPreviewControls(controls: $0, theme: theme)
-                    }) {
-                        preview
-                    } else {
-                        unavailable
-                    }
-                } else if let preview = OfficeFilePreview(file: document.url) {
+        DemoNavigation {
+            if #available(iOS 16, *) {
+                previewContent(theme: theme)
+                    .toolbarBackground(theme.controlsBackground, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+                    .toolbarColorScheme(themed ? .dark : nil, for: .navigationBar)
+            } else {
+                previewContent(theme: theme)
+            }
+        }
+        .sheet(isPresented: $sharing) { DocumentShareSheet(file: document.url) }
+    }
+
+    private func previewContent(theme: OfficePreviewTheme) -> some View {
+        Group {
+            if document.custom {
+                if let preview = OfficeFilePreview(file: document.url, theme: theme, bottomControls: {
+                    CustomPreviewControls(controls: $0, theme: theme)
+                }) {
                     preview
                 } else {
                     unavailable
                 }
+            } else if let preview = OfficeFilePreview(file: document.url) {
+                preview
+            } else {
+                unavailable
             }
-            .navigationTitle(document.url.lastPathComponent)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(theme.controlsBackground, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(themed ? .dark : nil, for: .navigationBar)
-            .tint(theme.accent)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Close", systemImage: "xmark", action: close)
-                        .labelStyle(.iconOnly)
+        }
+        .navigationTitle(document.url.lastPathComponent)
+        .navigationBarTitleDisplayMode(.inline)
+        .tint(theme.accent)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button(action: close) {
+                    Label("Close", systemImage: "xmark").labelStyle(.iconOnly)
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if document.custom {
-                        Button("Toggle preview theme", systemImage: navyEnabled ? "sun.max" : "moon") {
-                            navyEnabled.toggle()
-                        }
-                        .labelStyle(.iconOnly)
+            }
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                if document.custom {
+                    Button {
+                        navyEnabled.toggle()
+                    } label: {
+                        Label("Toggle preview theme", systemImage: navyEnabled ? "sun.max" : "moon")
+                            .labelStyle(.iconOnly)
                     }
+                }
+                if #available(iOS 16, *) {
                     ShareLink(item: document.url)
+                } else {
+                    Button {
+                        sharing = true
+                    } label: {
+                        Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
+                    }
                 }
             }
         }
     }
 
+    @ViewBuilder
     private var unavailable: some View {
-        ContentUnavailableView("Preview unavailable", systemImage: "doc.badge.ellipsis")
+        if #available(iOS 17, *) {
+            ContentUnavailableView("Preview unavailable", systemImage: "doc.badge.ellipsis")
+        } else {
+            Label("Preview unavailable", systemImage: "doc.badge.ellipsis")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
+}
+
+private struct DocumentShareSheet: UIViewControllerRepresentable {
+    let file: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [file], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 private struct CustomPreviewControls: View {
