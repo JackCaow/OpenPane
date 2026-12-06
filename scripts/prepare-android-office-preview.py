@@ -4,6 +4,7 @@ import argparse
 import hashlib
 from pathlib import Path, PurePosixPath
 import shutil
+import struct
 import tempfile
 from zipfile import ZipFile
 
@@ -24,6 +25,45 @@ Original APK: https://f-droid.org/repo/org.documentfoundation.libreoffice_135.ap
 Corresponding source: https://f-droid.org/repo/org.documentfoundation.libreoffice_135_src.tar.gz
 Build log: https://f-droid.org/repo/org.documentfoundation.libreoffice_135.log.gz
 """
+
+
+def android_api_level(library: Path) -> int:
+    with library.open("rb") as source:
+        header = source.read(64)
+        if (
+            len(header) != 64
+            or header[:6] != b"\x7fELF\x02\x01"
+            or struct.unpack_from("<H", header, 18)[0] != 183
+        ):
+            raise ValueError("liblo-native-code.so is not an Android ARM64 ELF library")
+        program_offset = struct.unpack_from("<Q", header, 32)[0]
+        entry_size, entry_count = struct.unpack_from("<HH", header, 54)
+        if entry_size != 56:
+            raise ValueError("Invalid ELF64 program header size")
+        for index in range(entry_count):
+            source.seek(program_offset + index * entry_size)
+            program = source.read(entry_size)
+            if len(program) != entry_size:
+                raise ValueError("Truncated ELF64 program header")
+            kind, _, offset, _, _, size, _, _ = struct.unpack("<IIQQQQQQ", program)
+            if kind != 4 or size > 1024 * 1024:  # PT_NOTE
+                continue
+            source.seek(offset)
+            notes = source.read(size)
+            position = 0
+            while position + 12 <= len(notes):
+                name_size, descriptor_size, note_type = struct.unpack_from("<III", notes, position)
+                name_start = position + 12
+                descriptor_start = name_start + ((name_size + 3) & ~3)
+                position = descriptor_start + ((descriptor_size + 3) & ~3)
+                if (
+                    notes[name_start : name_start + name_size] == b"Android\0"
+                    and note_type == 1  # NT_ANDROID_TYPE_IDENT
+                    and descriptor_size >= 4
+                    and descriptor_start + descriptor_size <= len(notes)
+                ):
+                    return struct.unpack_from("<I", notes, descriptor_start)[0]
+    raise ValueError("liblo-native-code.so is missing its Android API-level note")
 
 
 def extract_runtime(archive_path: Path, directory: Path) -> None:
@@ -59,11 +99,16 @@ def copy_source_runtime(source: Path, directory: Path) -> None:
 
 
 def finish_runtime(directory: Path, provenance: str) -> None:
+    library = directory / "jniLibs/arm64-v8a/liblo-native-code.so"
+    api_level = android_api_level(library)
     apply_preview_config(directory / "assets/share/registry/main.xcd")
 
     notices = directory / "assets/libreofficekit"
     notices.mkdir()
-    (notices / "NOTICE.txt").write_text(NOTICES + provenance, encoding="utf-8")
+    (notices / "NOTICE.txt").write_text(
+        NOTICES + f"Android API level: {api_level}\n" + provenance,
+        encoding="utf-8",
+    )
     shutil.copyfile(Path(__file__).with_name("libreofficekit-MPL-2.0.txt"), notices / "MPL-2.0.txt")
 
 

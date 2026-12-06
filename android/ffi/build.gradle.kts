@@ -13,7 +13,7 @@ android {
     compileSdk = 35
     ndkVersion = "28.2.13676358"
     defaultConfig {
-        minSdk = 31
+        minSdk = 29
         ndk.abiFilters += "arm64-v8a"
         externalNativeBuild.cmake.arguments += "-DOPENPANE_LOK_INCLUDE_DIR=${headers.absolutePath}"
         consumerProguardFiles("consumer-rules.pro")

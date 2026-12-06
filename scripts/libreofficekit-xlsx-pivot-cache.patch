@@ -1,0 +1,90 @@
+--- a/oox/source/drawingml/chart/chartconverter.cxx
++++ b/oox/source/drawingml/chart/chartconverter.cxx
+@@ -17,6 +17,8 @@
+  *   the License at http://www.apache.org/licenses/LICENSE-2.0 .
+  */
+
++#include <algorithm>
++
+ #include <com/sun/star/chart2/XChartDocument.hpp>
+ #include <com/sun/star/chart2/data/XDataReceiver.hpp>
+ #include <com/sun/star/util/XNumberFormatsSupplier.hpp>
+@@ -82,6 +84,66 @@
+ {
+ }
+
++static bool lclIsPivotAnchor(const OUString& rFormula)
++{
++    const sal_Int32 nSheetSeparator = rFormula.lastIndexOf('!');
++    if (nSheetSeparator < 0)
++        return false;
++
++    const auto aCell = rFormula.subView(nSheetSeparator + 1);
++    if (!aCell.starts_with(u"$") || aCell.size() < 4)
++        return false;
++
++    const auto nRow = aCell.find(u'$', 1);
++    return nRow > 1 && nRow < aCell.size() - 1
++           && std::ranges::all_of(aCell.substr(1, nRow - 1),
++                                  [](char16_t c) { return c >= u'A' && c <= u'Z'; })
++           && std::ranges::all_of(aCell.substr(nRow + 1),
++                                  [](char16_t c) { return c >= u'0' && c <= u'9'; });
++}
++
++static bool lclHasCompleteCache(const DataSequenceModel& rData)
++{
++    return rData.mnPointCount > 0 && rData.mnLevelCount == 1
++           && rData.maData.size() == static_cast<size_t>(rData.mnPointCount)
++           && rData.maData.begin()->first == 0
++           && rData.maData.rbegin()->first == rData.mnPointCount - 1;
++}
++
++static bool lclUsePivotChartCache(const ChartSpaceModel& rChart)
++{
++    if (!rChart.mbPivotChart || !rChart.mxPlotArea)
++        return false;
++
++    // Excel can write the pivot table's top-left cell in all three formula
++    // slots. A single cell cannot supply a series with multiple cached points.
++    bool bHasSeries = false;
++    for (const auto& xGroup : rChart.mxPlotArea->maTypeGroups)
++    {
++        for (const auto& xSeries : xGroup->maSeries)
++        {
++            const auto xValues = xSeries->maSources.get(DataSourceType::VALUES);
++            const auto xCategories = xSeries->maSources.get(DataSourceType::CATEGORIES);
++            if (!xValues || !xValues->mxDataSeq || !xCategories || !xCategories->mxDataSeq
++                || !xSeries->mxText || !xSeries->mxText->mxDataSeq)
++                return false;
++
++            const auto& rValues = *xValues->mxDataSeq;
++            const auto& rCategories = *xCategories->mxDataSeq;
++            const auto& rLabel = *xSeries->mxText->mxDataSeq;
++            if (rValues.mnPointCount < 2 || rCategories.mnPointCount != rValues.mnPointCount
++                || rLabel.mnPointCount != 1 || rValues.maFormula != rCategories.maFormula
++                || rValues.maFormula != rLabel.maFormula || !lclIsPivotAnchor(rValues.maFormula)
++                || !lclHasCompleteCache(rValues) || !lclHasCompleteCache(rCategories)
++                || !lclHasCompleteCache(rLabel))
++                return false;
++
++            bHasSeries = true;
++        }
++    }
++    return bHasSeries;
++}
++
+ void ChartConverter::convertFromModel( XmlFilterBase& rFilter,
+         ChartSpaceModel& rChartModel, const Reference< XChartDocument >& rxChartDoc,
+         const Reference< XShapes >& rxExternalPage, const awt::Point& rChartPos,
+@@ -95,7 +157,10 @@
+         if (xNumberFormatsSupplier.is())
+             xDataReceiver->attachNumberFormatsSupplier( xNumberFormatsSupplier );
+
+-        ConverterRoot aConvBase( rFilter, *this, rChartModel, rxChartDoc, rChartSize );
++        // Use the existing internal chart data provider for saved pivot points.
++        const ChartConverter aCacheConverter;
++        const ChartConverter& rConverter = lclUsePivotChartCache(rChartModel) ? aCacheConverter : *this;
++        ConverterRoot aConvBase( rFilter, rConverter, rChartModel, rxChartDoc, rChartSize );
+         ChartSpaceConverter aSpaceConv( aConvBase, rChartModel );
+         aSpaceConv.convertFromModel( rxExternalPage, rChartPos );
+     }

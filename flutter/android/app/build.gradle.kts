@@ -21,7 +21,7 @@ android {
 
     defaultConfig {
         applicationId = "org.openpane.ffi.openpane_flutter_demo"
-        minSdk = 31
+        minSdk = 29
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

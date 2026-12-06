@@ -13,6 +13,7 @@ fi
 source_dir=$(cd "$1" && pwd -P)
 sdk_dir=$(cd "$2" && pwd -P)
 ndk_dir=$(cd "$3" && pwd -P)
+android_api=29
 jobs=${LIBREOFFICE_BUILD_JOBS:-4}
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 make_path=${GNUMAKE:-}
@@ -29,13 +30,27 @@ if ! grep -Fq 'AC_INIT([LibreOffice],[26.2.7.3],' configure.ac; then
   exit 2
 fi
 
-patches=(libreofficekit-pdf-tile-resolution.patch libreofficekit-writer-page-layout.patch libreofficekit-android-darwin.patch)
+patches=(
+  libreofficekit-pdf-tile-resolution.patch
+  libreofficekit-writer-page-layout.patch
+  libreofficekit-xlsx-pivot-cache.patch
+  libreofficekit-android-darwin.patch
+)
 for patch_name in "${patches[@]}"; do
   patch_path="$script_dir/$patch_name"
   if ! git apply --reverse --check "$patch_path" 2>/dev/null; then
     git apply "$patch_path"
   fi
 done
+
+if [[ -f config_host.mk ]]; then
+  previous_api=$(awk -F= '/^export ANDROID_API_LEVEL=/ { print $2 }' config_host.mk)
+  if [[ -n "$previous_api" && "$previous_api" != "$android_api" ]]; then
+    # gbuild does not invalidate existing Android objects when this flag changes.
+    "$make_path" clean-host
+    "$make_path" -C android/source clean
+  fi
+fi
 
 if [[ $(uname -s) == Darwin && -z ${PKG_CONFIG_FOR_BUILD:-} ]] && pkg_config=$(command -v pkg-config); then
   # Prevent the macOS host build from linking Homebrew packages into its build tools.
@@ -55,7 +70,7 @@ MAKE="$make_path" GNUMAKE="$make_path" ./autogen.sh \
   --with-distro=LibreOfficeAndroidAarch64 \
   --with-android-sdk="$sdk_dir" \
   --with-android-ndk="$ndk_dir" \
-  --with-android-api-level=31 \
+  --with-android-api-level="$android_api" \
   --with-parallelism="$jobs" \
   --enable-release-build \
   --disable-android-editing \

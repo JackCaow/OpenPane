@@ -8,7 +8,7 @@ let runtime: Target = FileManager.default.fileExists(atPath: manifestDirectory.a
     ? .binaryTarget(name: "OpenPaneRuntime", path: localRuntime)
     : .binaryTarget(
         name: "OpenPaneRuntime",
-        url: "https://github.com/JackCaow/OpenPane/releases/download/v0.1.2/OpenPaneRuntime.zip",
+        url: "https://github.com/JackCaow/OpenPane/releases/download/v0.1.3/OpenPaneRuntime.zip",
         checksum: "01135440f01af8e90cc0c22596f996bfbcdbd967d3a44615ebab5489f804427b"
     )
 

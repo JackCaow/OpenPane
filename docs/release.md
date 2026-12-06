@@ -11,15 +11,15 @@ their Maven coordinates.
 1. Set the same version in `flutter/packages/openpane/pubspec.yaml`,
    `flutter/packages/openpane/android/build.gradle`, both `Package.swift`
    files, and `OpenPane.podspec`. Update the Flutter changelog.
-2. Use the existing staged LibreOfficeKit runtime if it still matches the
-   release. The [runtime build instructions](../README.md) cover changes to the
-   engine. The Android stage must contain `UPSTREAM-LICENSE.txt` and
-   `UPSTREAM-NOTICE.txt`.
+2. Use the existing staged LibreOfficeKit runtime if it matches the release
+   and its minimum OS version. The [runtime build instructions](../README.md)
+   cover engine changes. The Android stage must target API 29 or earlier and
+   contain `UPSTREAM-LICENSE.txt` and `UPSTREAM-NOTICE.txt`.
 3. Build the release archives from that checkout.
 
    ```sh
    scripts/package-apple-sdk.sh dist/apple
-   scripts/package-android-sdk.sh runtime/android-pdf-tiled dist/android
+   scripts/package-android-sdk.sh runtime/android-api29 dist/android
    mkdir -p dist/prepared
    cp dist/apple/*.zip dist/android/OpenPaneMaven.zip dist/prepared/
    (cd dist/prepared && shasum -a 256 *.zip > SHA256SUMS)
@@ -30,7 +30,7 @@ their Maven coordinates.
    and push the release inputs. Record that commit and verify the bundle.
 
    ```sh
-   VERSION=0.1.2
+   VERSION=0.1.3
    git rev-parse HEAD > dist/prepared/SOURCE_COMMIT
    python3 scripts/verify-release-artifacts.py dist/prepared "$VERSION"
    gh release create "runtime-v$VERSION" --draft --target "$(git rev-parse HEAD)" \

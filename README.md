@@ -18,7 +18,7 @@ readable local file and display it in Flutter, Jetpack Compose, or SwiftUI.
 | Format | What readers can do |
 | --- | --- |
 | Word `.docx` | Scroll the paginated document, follow its layout, and jump to a page. |
-| Excel `.xlsx` | Switch worksheets and pan or zoom the grid with row and column headers. |
+| Excel `.xlsx` | Switch worksheets and pan or zoom the grid with row and column headers. The Android viewer also renders saved PivotChart series. |
 | PowerPoint `.pptx` | Browse slides with their original images, charts, and diagrams. |
 | PDF `.pdf` | Scroll and zoom pages. The native iOS view also lets readers long-press to select and copy text. |
 
@@ -37,7 +37,7 @@ a table in the annual report PDF.
 
 ## Install and open a file
 
-The distributed runtime supports **Android 12+ on ARM64** and **iOS 17+ on
+OpenPane supports **Android 10+ on ARM64** and **iOS 17+ on
 ARM64 iPhones**. The host app handles file picking or downloading and keeps the
 local file readable while the preview is open.
 
@@ -55,7 +55,7 @@ OfficePreview reportPreview(String path) {
 }
 ```
 
-Android hosts need JitPack in their Gradle repositories and `minSdk` 31 or
+Android hosts need JitPack in their Gradle repositories and `minSdk` 29 or
 higher. iOS hosts enable Flutter's Swift Package Manager integration.
 [Flutter host configuration](flutter/packages/openpane/README.md)
 
@@ -63,7 +63,7 @@ higher. iOS hosts enable Flutter's Swift Package Manager integration.
 
 Add JitPack to the project's dependency repositories alongside Google and
 Maven Central. Use Android SDK 35 or newer for compilation and set `minSdk`
-to 31 or higher.
+to 29 or higher.
 
 ```kotlin
 maven {
@@ -74,7 +74,7 @@ maven {
 
 ```kotlin
 dependencies {
-    implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.2")
+    implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.3")
 }
 ```
 
@@ -84,7 +84,7 @@ Call `OfficePreview(file = localFile)` from Compose after importing
 ### iOS · SwiftUI
 
 In Xcode, add the package at `https://github.com/JackCaow/OpenPane.git` from
-version `0.1.2` and select **OpenPane**.
+version `0.1.3` and select **OpenPane**.
 
 ```swift
 import OpenPane
@@ -104,7 +104,7 @@ struct ReportPreview: View {
 For CocoaPods, use the versioned podspec:
 
 ```ruby
-pod 'OpenPane', :podspec => 'https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.2/OpenPane.podspec'
+pod 'OpenPane', :podspec => 'https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.3/OpenPane.podspec'
 ```
 
 ## Customize the preview
@@ -158,21 +158,19 @@ keep that tree at its original path.
 
 Use JDK 17, Android SDK 35, the NDK version declared in
 `android/preview/build.gradle.kts`, and an ARM64 device or emulator on Android
-12 or later.
+10 or later.
 
 ```sh
 scripts/build-android-office-runtime.sh /path/to/libreoffice-source /path/to/android-sdk /path/to/android-ndk
-python3 scripts/prepare-android-office-preview.py /path/to/libreoffice-source runtime/android-pdf-tiled
+python3 scripts/prepare-android-office-preview.py /path/to/libreoffice-source runtime/android-api29
 cd android
-./gradlew :demo:assembleDebug -Popenpane.officeRuntime=../runtime/android-pdf-tiled
+./gradlew :demo:assembleDebug -Popenpane.officeRuntime=../runtime/android-api29
 adb install -r demo/build/outputs/apk/debug/demo-debug.apk
 ```
 
 Keep the engine source tree for incremental builds. The Flutter demo can reuse
-the staged Android runtime. The staging script also accepts the
-[checksummed LibreOffice Viewer APK](https://f-droid.org/repo/org.documentfoundation.libreoffice_135.apk).
-Use the patched source build for complete Writer pagination and
-resolution-aware PDF tiles.
+the staged API 29 runtime. The build retains the bundled fonts, ICU, Writer
+pagination fixes, and resolution-aware PDF tiles.
 
 ## Releases and licenses
 

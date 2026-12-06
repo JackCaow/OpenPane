@@ -1,30 +1,65 @@
 # OpenPane Flutter demo
 
-This demo uses a Flutter canvas and Dart gestures. It calls the shared C ABI in
-[`ffi/native`](../ffi/native) through a dedicated Dart worker isolate. Its host
-projects link and initialize LibreOfficeKit without the SwiftUI or Compose
-preview modules.
+![OpenPane banner showing document, spreadsheet, slide, and PDF previews around a phone](../docs/images/openpane-banner.webp)
 
-The sample list uses the same original DOCX, XLSX, PPTX, and PDF files in
-[`samples/`](../samples) as both native demos. Word and PDF use continuous
-scrolling. Excel displays visible sheets and row and column headers. PowerPoint
-fits one slide at a time. Tap the position in the bottom bar to jump, drag to
-scroll, and pinch or double-tap to zoom. Tap the zoom percentage to reset it.
+**Try OpenPane's Word, Excel, PowerPoint, and PDF previews in Flutter.**
 
-**Custom Preview** uses the same samples with a replaceable bottom bar and a
-theme toggle. **Open File** opens a local document through the system picker.
+The demo draws documents on a Flutter canvas. Dart FFI calls the
+[shared native bridge](../ffi/native) on a worker isolate to render the local
+files with LibreOfficeKit.
 
-Word and PDF reuse page-aligned, high-resolution tiles while scrolling. The
-renderer fills the viewport and pre-renders a short band in the scroll
-direction. During fast motion or pinch zoom, a low-resolution preview can fill
-gaps until the requested scale catches up. Tiles near the viewport stay cached
-on both sides so reversing direction can reuse recent detail.
+[Flutter package](https://pub.dev/packages/openpane) ·
+[Device preview](#on-device-preview) ·
+[Try the demo](#try-the-demo) ·
+[Build](#build)
+
+## Preview features
+
+| Format | What to inspect |
+| --- | --- |
+| Word `.docx` | Browse the annual report's pages and jump to a specific page. |
+| Excel `.xlsx` | Switch sales worksheets, pan the grid, and view the saved PivotChart series on Android. |
+| PowerPoint `.pptx` | Browse NASA's IXPE slides and jump with thumbnails. |
+| PDF `.pdf` | Jump to a page and zoom into the annual report's tables. |
+
+Word and PDF previews reuse nearby tiles as you scroll and render more detail
+at higher zoom levels.
+
+## On-device preview
+
+![Xiaomi recording of the Flutter Word, Excel, PowerPoint, and PDF previews](../docs/images/openpane-device-preview.gif)
+
+## Try the demo
+
+Open **Sample Files** to use the original [sample documents](../samples). Use
+**Open File** to select a local document and **Custom Preview** to try alternate
+bottom controls and a theme toggle. Tap the position in the bottom bar to
+jump. Pinch or double-tap to zoom, and tap the zoom percentage to reset it.
 
 ## Build
 
-Prepare the LibreOfficeKit runtimes using the
-[OpenPane runtime instructions](../README.md). This demo uses the same build
-inputs and bundles the engine resources in its own app.
+Use Flutter 3.41.6 or later. Prepare the runtimes with the
+[OpenPane build instructions](../README.md#try-the-demos).
+
+### Android
+
+Use an ARM64 device or emulator on Android 10 or later. The demo reads the
+staged runtime from `runtime/android-api29` at the repository root. Set
+`openpane.officeRuntime` or `openpane.lokIncludeDir` in Gradle when using a
+different runtime or LibreOfficeKit header directory.
+
+```sh
+cd flutter
+flutter pub get
+flutter build apk --release --target-platform android-arm64
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+### iOS
+
+Use an ARM64 iPhone on iOS 17 or later. Run the following from the repository
+root with a prepared iPhoneOS runtime. Select a signing team before installing
+the app on the iPhone.
 
 ```sh
 scripts/package-apple-sdk.sh dist/apple
@@ -32,18 +67,12 @@ ln -s ../../../../../dist/apple/OpenPaneRuntime.xcframework \
   flutter/packages/openpane/ios/openpane/OpenPaneRuntime.xcframework
 cd flutter
 flutter pub get
-flutter build apk --release --target-platform android-arm64
 FLUTTER_SWIFT_PACKAGE_MANAGER=true flutter build ios --release --no-codesign
 ```
 
-Android defaults to `../runtime/android-pdf-tiled` and accepts the Gradle
-`openpane.officeRuntime` and `openpane.lokIncludeDir` properties. iOS uses
-the locally packaged runtime XCFramework through the plugin. Sign the iPhoneOS app
-before installation. Supported devices are Android 12+ ARM64 and iOS 17+
-ARM64. The iPhone Simulator engine is outside this demo.
+## Releases and licenses
 
-Build both runtimes using the linked source instructions to get the Writer
-pagination fixes and resolution-aware PDF zoom. Set `openpane.officeRuntime`
-if the Android runtime is staged outside the default directory.
-
-Long-press PDF text selection is currently available in the native iOS preview.
+See the [Flutter host instructions](packages/openpane/README.md) to integrate
+the package and the [release workflow](../docs/release.md) to prepare a tag.
+[Third-party notices](../THIRD_PARTY_NOTICES.md) cover LibreOfficeKit, bundled
+fonts, and sample files.
