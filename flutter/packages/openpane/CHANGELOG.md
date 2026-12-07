@@ -1,3 +1,8 @@
+## 0.1.5
+
+- Publish the Flutter package alongside the matching native iOS, Android, and macOS SDK versions.
+- Use the ARM64 Android AARs and iOS runtime published for v0.1.5.
+
 ## 0.1.4
 
 - Lower the ARM64 iPhone deployment target to iOS 15 and retain the bundled fonts and ICU data.

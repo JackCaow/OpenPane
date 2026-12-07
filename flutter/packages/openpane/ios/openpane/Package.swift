@@ -13,8 +13,8 @@ let runtime: Target = hasLocalRuntime
     ? .binaryTarget(name: "OpenPaneRuntime", path: localRuntime)
     : .binaryTarget(
         name: "OpenPaneRuntime",
-        url: "https://github.com/JackCaow/OpenPane/releases/download/v0.1.4/OpenPaneRuntime.zip",
-        checksum: "f6176ba7effaac03fa04c8eb699a1c90ccaff7b1ede52e80cabc9d6a7634292f"
+        url: "https://github.com/JackCaow/OpenPane/releases/download/v0.1.5/OpenPaneRuntime.zip",
+        checksum: "a67b07a11fcad6091168163bbad06e5dda15524b6b9aaf4da58f2b5e49205bbf"
     )
 
 let package = Package(

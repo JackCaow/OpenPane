@@ -17,7 +17,7 @@ platform :osx, '12.0'
 use_frameworks!
 
 target 'MyMacApp' do
-  pod 'OpenPaneMacOS', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/macos-v0.1.0/OpenPaneMacOS.podspec'
+  pod 'OpenPaneMacOS', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/v0.1.5/OpenPaneMacOS.podspec'
 end
 ```
 
@@ -43,7 +43,7 @@ mkdir -p "$destination"
 
 For distribution, configure the application target with your signing identity.
 Sandboxed apps that open user-selected files need the **User Selected File ·
-Read Only** entitlement. See [the pinned SDK release](https://github.com/JackCaow/OpenPane/releases/tag/macos-v0.1.0)
+Read Only** entitlement. See [the pinned SDK release](https://github.com/JackCaow/OpenPane/releases/tag/v0.1.5)
 for the binary package and source.
 
 ## Build the SDK

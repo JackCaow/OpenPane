@@ -2,7 +2,7 @@
 import Foundation
 import PackageDescription
 
-let release = "https://github.com/JackCaow/OpenPane/releases/download/v0.1.4"
+let release = "https://github.com/JackCaow/OpenPane/releases/download/v0.1.5"
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let localDirectory = "dist/apple-ios15"
 let hasLocalSDK = ["OpenPane", "OpenPaneRuntime"].allSatisfy { name in
@@ -24,8 +24,8 @@ var products: [Product] = [
     .library(name: "OpenPaneRuntime", targets: ["OpenPaneRuntime"]),
 ]
 var targets: [Target] = [
-    framework("OpenPane", checksum: "25edfff3400fab71e4870605e76eadfe320eaa5472b1905c7ea03dea78f30151"),
-    framework("OpenPaneRuntime", checksum: "f6176ba7effaac03fa04c8eb699a1c90ccaff7b1ede52e80cabc9d6a7634292f"),
+    framework("OpenPane", checksum: "7e9659b9e8b42cd2d5223458f25dc9a29c5190ee11fb2089b06041b44c8083f8"),
+    framework("OpenPaneRuntime", checksum: "a67b07a11fcad6091168163bbad06e5dda15524b6b9aaf4da58f2b5e49205bbf"),
 ]
 if hasMacSDK {
     products.append(.library(name: "OpenPaneMacOS", targets: ["OpenPaneMacOS"]))
