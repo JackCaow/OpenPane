@@ -1,0 +1,87 @@
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -15,6 +15,7 @@
+ #include <config_buildconfig.h>
+ #include <config_cairo_rgba.h>
+ #include <config_features.h>
++#include <config_vclplug.h>
+ #include <editeng/unolingu.hxx>
+ 
+ #include <stdio.h>
+@@ -4290,7 +4291,8 @@
+         return;
+     }
+ 
+-#if defined(UNX) && !defined(MACOSX) || defined(_WIN32)
++// On macOS only the headless SVP backend supports painting into an LOK buffer.
++#if (defined(UNX) && (!defined(MACOSX) || ENABLE_HEADLESS)) || defined(_WIN32)
+ 
+     // Painting of zoomed or HiDPI spreadsheets is special, we actually draw everything at 100%,
+     // and only set cairo's (or CoreGraphic's, in the iOS case) scale factor accordingly, so that
+--- a/solenv/gbuild/extensions/pre_MergedLibsList.mk
++++ b/solenv/gbuild/extensions/pre_MergedLibsList.mk
+@@ -43,7 +43,7 @@
+ 	for \
+ 	forui \
+ 	fps_office \
+-	frm \
++	$(call gb_Helper_optional,DBCONNECTIVITY,frm) \
+ 	fsstorage \
+ 	fwk \
+ 	$(if $(filter WNT,$(OS)),gdipluscanvas) \
+@@ -100,8 +100,7 @@
+ 	updatefeed \
+ 	utl \
+ 	uui \
+-	vbaevents \
+-	vbahelper \
++	$(call gb_Helper_optional,SCRIPTING,vbaevents vbahelper) \
+ 	vcl \
+ 	vclcanvas \
+ 	xsec_xmlsec \
+--- a/postprocess/Module_postprocess.mk
++++ b/postprocess/Module_postprocess.mk
+@@ -40,7 +40,7 @@
+ # contain content from at least one of external/more_fonts/fc_local.snippet
+ # (conditional on MORE_FONTS in BUILD_TYPE) and
+ # extras/source/truetype/symbol/fc_local.snippet (unconditional):
+-ifneq ($(USING_X11)$(DISABLE_GUI)$(filter ANDROID EMSCRIPTEN,$(OS)),)
++ifneq ($(USING_X11)$(DISABLE_GUI)$(filter ANDROID EMSCRIPTEN,$(OS))$(and $(filter MACOSX,$(OS)),$(ENABLE_HEADLESS)),)
+ $(eval $(call gb_Module_add_targets,postprocess, \
+     CustomTarget_fontconfig \
+     Package_fontconfig \
+--- a/vcl/unx/generic/fontmanager/fontmanager.cxx
++++ b/vcl/unx/generic/fontmanager/fontmanager.cxx
+@@ -423,6 +423,12 @@
+                 addFontconfigDir(aToken);
+         } while( nIndex >= 0 );
+     }
++
++#ifdef MACOSX
++    // The headless renderer uses Fontconfig rather than the Aqua font manager.
++    addFontconfigDir(OString("/System/Library/Fonts"));
++    addFontconfigDir(OString("/Library/Fonts"));
++#endif
+ 
+     countFontconfigFonts();
+ 
+--- a/sw/Library_swui.mk
++++ b/sw/Library_swui.mk
+@@ -117,8 +117,6 @@
+     sw/source/ui/fldui/DateFormFieldDialog \
+     sw/source/ui/fldui/DropDownFieldDialog \
+     sw/source/ui/fldui/DropDownFormFieldDialog \
+-    sw/source/ui/fldui/changedb \
+-    sw/source/ui/fldui/flddb \
+     sw/source/ui/fldui/flddinf \
+     sw/source/ui/fldui/flddok \
+     sw/source/ui/fldui/fldedt \
+@@ -173,6 +171,8 @@
+ 
+ ifneq (,$(filter DBCONNECTIVITY,$(BUILD_TYPE)))
+ $(eval $(call gb_Library_add_exception_objects,swui,\
++    sw/source/ui/fldui/changedb \
++    sw/source/ui/fldui/flddb \
+     sw/source/ui/dbui/addresslistdialog \
+     sw/source/ui/dbui/createaddresslistdialog \
+     sw/source/ui/dbui/customizeaddresslistdialog \

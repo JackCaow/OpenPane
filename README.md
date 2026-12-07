@@ -41,6 +41,12 @@ The v0.1.4 release supports **Android 10+ on ARM64** and **iOS 15+ on
 ARM64 iPhones**. The host app handles file picking or downloading and keeps the
 local file readable while the preview is open.
 
+### macOS · Cocoa/AppKit
+
+The macOS source build targets Apple Silicon on macOS 12 or later. It provides
+`OpenPaneMacOS.xcframework` and a separate LibreOfficeKit runtime bundle that
+your app embeds. See the [macOS host and demo instructions](macos/README.md).
+
 ### Flutter
 
 ```sh
