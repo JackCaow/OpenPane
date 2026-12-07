@@ -5,7 +5,46 @@ opens the original document and renders tiles with LibreOfficeKit. The Cocoa
 `OpenPanePreviewController` supports page, slide, and worksheet navigation.
 Hide its navigation bar to provide controls from your own AppKit interface.
 
-The source build targets Apple Silicon and macOS 12 or later.
+The SDK targets Apple Silicon and macOS 12 or later.
+
+## Install with CocoaPods
+
+Add the versioned podspec to your macOS app's `Podfile`. Replace `MyMacApp`
+with your application target name.
+
+```ruby
+platform :osx, '12.0'
+use_frameworks!
+
+target 'MyMacApp' do
+  pod 'OpenPaneMacOS', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/macos-v0.1.0/OpenPaneMacOS.podspec'
+end
+```
+
+Run `pod install`, open the generated `.xcworkspace`, and set the application
+target's **Architectures** to `arm64` for all configurations. CocoaPods links
+and embeds `OpenPaneMacOS.xcframework`.
+
+Add a **Run Script** build phase to the application target to copy and sign
+the LibreOfficeKit runtime. Add `$(PODS_ROOT)/OpenPaneMacOS/OpenPaneLibreOffice.app`
+to the phase's **Input Files** and
+`$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/OpenPaneLibreOffice.app` to its
+**Output Files**. Clear **Based on dependency analysis** so the runtime is
+signed with the current configuration's identity on each build.
+
+```sh
+set -eu
+runtime="$SCRIPT_INPUT_FILE_0"
+destination="$SCRIPT_OUTPUT_FILE_0"
+mkdir -p "$destination"
+/usr/bin/rsync -a --delete "$runtime/" "$destination/"
+/usr/bin/codesign --force --deep --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$destination"
+```
+
+For distribution, configure the application target with your signing identity.
+Sandboxed apps that open user-selected files need the **User Selected File ·
+Read Only** entitlement. See [the pinned SDK release](https://github.com/JackCaow/OpenPane/releases/tag/macos-v0.1.0)
+for the binary package and source.
 
 ## Build the SDK
 
@@ -22,7 +61,7 @@ scripts/build-macos-office-runtime.sh "$lo_source"
 scripts/package-macos-sdk.sh "$lo_source" dist/macos-sdk
 ```
 
-## Use it in a native project
+## Integrate a locally built SDK
 
 Add `OpenPaneMacOS.xcframework` to your application target as **Embed & Sign**,
 or add this checkout as a local Swift package and select the `OpenPaneMacOS`
@@ -33,6 +72,8 @@ Add `OpenPaneLibreOffice.app` from the SDK directory to your app's
 identity before signing the host application for distribution. Sandboxed apps
 that open user-selected files need the **User Selected File · Read Only**
 entitlement.
+
+## Show a preview
 
 ```objc
 #import <OpenPaneMacOS/OpenPaneMacOS.h>

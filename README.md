@@ -43,9 +43,9 @@ local file readable while the preview is open.
 
 ### macOS · Cocoa/AppKit
 
-The macOS source build targets Apple Silicon on macOS 12 or later. It provides
-`OpenPaneMacOS.xcframework` and a separate LibreOfficeKit runtime bundle that
-your app embeds. See the [macOS host and demo instructions](macos/README.md).
+OpenPaneMacOS supports Apple Silicon on macOS 12 or later. Install the
+prebuilt SDK with CocoaPods and embed the supplied LibreOfficeKit runtime.
+See the [macOS installation and demo instructions](macos/README.md).
 
 ### Flutter
 
