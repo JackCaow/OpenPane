@@ -114,8 +114,10 @@ jobs:
           for module in runtime ffi preview; do
             artifact="$base/openpane-$module/$TAG/openpane-$module-$TAG"
             for suffix in pom aar; do
+              printf 'Checking %s.%s\n' "$artifact" "$suffix"
               curl --fail --silent --show-error --location --output /dev/null \
-                --retry 5 --retry-delay 15 --retry-all-errors --max-time 180 "$artifact.$suffix"
+                --retry 20 --retry-delay 15 --retry-max-time 300 --retry-all-errors \
+                --max-time 180 "$artifact.$suffix"
             done
           done
 
