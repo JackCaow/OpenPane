@@ -35,3 +35,4 @@ jobs:
           swift package dump-package >/dev/null
           swift package --package-path flutter/packages/openpane/ios/openpane dump-package >/dev/null
           ruby -c OpenPane.podspec
+          ruby -c OpenPaneMacOS.podspec
