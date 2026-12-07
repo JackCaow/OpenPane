@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = 'OpenPane'
-  s.version = '0.1.5'
+  s.version = '0.1.6'
   s.summary = 'Native Office and PDF previews for iOS.'
   s.homepage = 'https://github.com/JackCaow/OpenPane'
   s.license = { :type => 'Apache-2.0', :file => 'LICENSE' }

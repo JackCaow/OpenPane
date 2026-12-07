@@ -2,7 +2,7 @@
 import Foundation
 import PackageDescription
 
-let release = "https://github.com/JackCaow/OpenPane/releases/download/v0.1.5"
+let release = "https://github.com/JackCaow/OpenPane/releases/download/v0.1.6"
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let localDirectory = "dist/apple-ios15"
 let hasLocalSDK = ["OpenPane", "OpenPaneRuntime"].allSatisfy { name in

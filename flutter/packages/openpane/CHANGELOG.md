@@ -1,3 +1,8 @@
+## 0.1.6
+
+- Run Android release staging on older Python versions used by JitPack's default build image.
+- Publish the Flutter package alongside the matching native Apple and Android SDKs.
+
 ## 0.1.5
 
 - Publish the Flutter package alongside the matching native iOS, Android, and macOS SDK versions.

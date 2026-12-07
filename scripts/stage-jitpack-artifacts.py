@@ -1,6 +1,7 @@
 """Install the prebuilt Android AARs at the JitPack Maven coordinates."""
 
 import argparse
+import os
 from pathlib import Path
 import shutil
 from xml.etree import ElementTree as ET
@@ -13,17 +14,18 @@ ET.register_namespace("", MAVEN_NAMESPACE)
 
 
 def coordinate_element(name: str) -> str:
-    return f"{{{MAVEN_NAMESPACE}}}{name}"
+    return "{{{}}}{}".format(MAVEN_NAMESPACE, name)
 
 
 def stage(archive_path: Path, repository: Path, tag: str) -> None:
     version = tag[1:]
-    with ZipFile(archive_path) as archive:
+    # JitPack's default image can provide Python 3.5.
+    with ZipFile(str(archive_path)) as archive:
         for module in MODULES:
-            original = f"io/github/jackcaow/{module}/{version}/{module}-{version}"
+            original = "io/github/jackcaow/{0}/{1}/{0}-{1}".format(module, version)
             output = repository / "com/github/JackCaow/OpenPane" / module / tag
-            output.mkdir(parents=True, exist_ok=True)
-            artifact = f"{module}-{tag}"
+            os.makedirs(str(output), exist_ok=True)
+            artifact = "{}-{}".format(module, tag)
             for suffix in (".aar", "-sources.jar", "-javadoc.jar"):
                 with archive.open(original + suffix) as source, (output / (artifact + suffix)).open("wb") as target:
                     shutil.copyfileobj(source, target)
@@ -38,8 +40,9 @@ def stage(archive_path: Path, repository: Path, tag: str) -> None:
                 if dependency.findtext(group_id) == "io.github.jackcaow":
                     dependency.find(group_id).text = JITPACK_GROUP
                     dependency.find(version_id).text = tag
-            ET.ElementTree(pom).write(output / f"{artifact}.pom", encoding="utf-8", xml_declaration=True)
-            print(f"Staged {JITPACK_GROUP}:{module}:{tag}")
+            with (output / (artifact + ".pom")).open("wb") as target:
+                ET.ElementTree(pom).write(target, encoding="utf-8", xml_declaration=True)
+            print("Staged {}:{}:{}".format(JITPACK_GROUP, module, tag))
 
 
 if __name__ == "__main__":
