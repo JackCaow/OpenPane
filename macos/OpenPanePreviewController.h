@@ -2,11 +2,19 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+typedef NS_ENUM(NSInteger, OpenPanePDFBackend) {
+    OpenPanePDFBackendLibreOfficeKit,
+    OpenPanePDFBackendPDFKit,
+};
+
 /// A read-only preview of a local DOCX, XLSX, PPTX, or PDF.
 @interface OpenPanePreviewController : NSViewController
 
-/// Keep the URL readable while the controller opens the document.
+/// Opens the document with LibreOfficeKit. Keep the URL readable while it opens.
 - (nullable instancetype)initWithFileURL:(NSURL *)fileURL NS_SWIFT_NAME(init(fileURL:));
+/// Selects the backend for PDF files. Office documents always use LibreOfficeKit.
+- (nullable instancetype)initWithFileURL:(NSURL *)fileURL
+                            pdfBackend:(OpenPanePDFBackend)pdfBackend NS_SWIFT_NAME(init(fileURL:pdfBackend:));
 
 @property (nonatomic, readonly) NSUInteger partCount;
 /// Zero-based position. Tracks the visible page for Word and PDF.

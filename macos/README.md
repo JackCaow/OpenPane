@@ -1,7 +1,7 @@
 # OpenPane for macOS
 
 OpenPaneMacOS previews DOCX, XLSX, PPTX, and PDF in native macOS apps. The engine
-opens the original document and renders tiles with LibreOfficeKit. The Cocoa
+opens the original document and renders tiles with LibreOfficeKit by default. The Cocoa
 `OpenPanePreviewController` supports page, slide, and worksheet navigation.
 Hide its navigation bar to provide controls from your own AppKit interface.
 Word and PDF scroll continuously. The preview renders the visible region at
@@ -21,7 +21,7 @@ platform :osx, '12.0'
 use_frameworks!
 
 target 'MyMacApp' do
-  pod 'OpenPaneMacOS', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/v0.1.7/OpenPaneMacOS.podspec'
+  pod 'OpenPaneMacOS', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/v0.1.8/OpenPaneMacOS.podspec'
 end
 ```
 
@@ -47,7 +47,7 @@ mkdir -p "$destination"
 
 For distribution, configure the application target with your signing identity.
 Sandboxed apps that open user-selected files need the **User Selected File ·
-Read Only** entitlement. See [the pinned SDK release](https://github.com/JackCaow/OpenPane/releases/tag/v0.1.7)
+Read Only** entitlement. See [the pinned SDK release](https://github.com/JackCaow/OpenPane/releases/tag/v0.1.8)
 for the binary package and source.
 
 ## Build the SDK
@@ -94,6 +94,18 @@ From Swift, import `OpenPaneMacOS` and use
 The controller exposes `currentPart`, `partCount`, `zoomFactor`, and
 `showsNavigationBar` for host controls.
 
+Starting with OpenPane 0.1.8, opt into the system PDFKit viewer with
+`initWithFileURL:pdfBackend:` in Objective-C or `init(fileURL:pdfBackend:)` in Swift:
+
+```objc
+OpenPanePreviewController *preview = [[OpenPanePreviewController alloc]
+    initWithFileURL:fileURL pdfBackend:OpenPanePDFBackendPDFKit];
+```
+
+In Swift, pass `pdfBackend: .pdfKit`. The original initializer defaults to
+LibreOfficeKit. The backend option only applies to PDF files, and PDFKit supports
+the same controller navigation and zoom API.
+
 For a custom viewer, `OpenPaneLibreOfficeDocument` exposes the same renderer's
 page rectangles, visible sheet names, part dimensions, and tile drawing in
 twips. Run document open and rendering calls off the main thread. AppKit
@@ -113,5 +125,6 @@ open dist/macos-demo/Build/Products/Release/OpenPaneMacDemo.app
 ```
 
 Choose one of the four bundled sample documents or open a local file using the
-toolbar. The [third-party notices](../THIRD_PARTY_NOTICES.md) cover engine and
-sample redistribution.
+toolbar. With a PDF open, **Compare in PDFKit** opens a second window using the
+public backend option. The [third-party notices](../THIRD_PARTY_NOTICES.md)
+cover engine and sample redistribution.

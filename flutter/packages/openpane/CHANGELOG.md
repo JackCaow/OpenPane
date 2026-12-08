@@ -1,3 +1,9 @@
+## 0.1.8
+
+- Align the Flutter package with the 0.1.8 native SDKs and matching runtimes.
+- Add an opt-in PDFKit backend to the native iOS and macOS SDKs.
+- Reuse fixed high-resolution tiles when revisiting Word and PDF pages in the native iOS and Android previews.
+
 ## 0.1.7
 
 - Align the Flutter package with the 0.1.7 iOS and Android SDKs.

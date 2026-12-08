@@ -122,6 +122,10 @@ void pinToEdges(NSView *view, NSView *container) {
     NSString *_fileExtension;
     OpenPaneLibreOfficeDocument *_document;
     PDFDocument *_pdfTextDocument;
+    OpenPanePDFBackend _pdfBackend;
+    PDFView *_nativePDFView;
+    CGFloat _nativePDFFitScale;
+    NSUInteger _initialPDFPage;
     PDFSelection *_pdfSelection;
     PDFPage *_selectionAnchorPage;
     NSUInteger _selectionAnchorCharacter;
@@ -152,12 +156,17 @@ void pinToEdges(NSView *view, NSView *container) {
 }
 
 - (instancetype)initWithFileURL:(NSURL *)fileURL {
+    return [self initWithFileURL:fileURL pdfBackend:OpenPanePDFBackendLibreOfficeKit];
+}
+
+- (instancetype)initWithFileURL:(NSURL *)fileURL pdfBackend:(OpenPanePDFBackend)pdfBackend {
     NSString *extension = fileURL.pathExtension.lowercaseString;
     if (!fileURL.isFileURL || ![@[@"docx", @"xlsx", @"pptx", @"pdf"] containsObject:extension]) return nil;
     self = [super initWithNibName:nil bundle:nil];
     if (self) {
         _fileURL = [fileURL copy];
         _fileExtension = extension;
+        _pdfBackend = [extension isEqualToString:@"pdf"] ? pdfBackend : OpenPanePDFBackendLibreOfficeKit;
         _continuous = [extension isEqualToString:@"docx"] || [extension isEqualToString:@"pdf"];
         _tiles = [NSMutableArray array];
         _zoomFactor = minimumZoom;
@@ -169,22 +178,33 @@ void pinToEdges(NSView *view, NSView *container) {
 - (void)loadView {
     NSView *root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 740, 560)];
     NSView *viewport = [[NSView alloc] init];
-    _scrollView = [[NSScrollView alloc] init];
-    _scrollView.hasVerticalScroller = YES;
-    _scrollView.hasHorizontalScroller = YES;
-    _scrollView.autohidesScrollers = YES;
-    _scrollView.backgroundColor = NSColor.underPageBackgroundColor;
-    _paper = [[OpenPanePaperView alloc] init];
-    _paper.preview = self;
-    _scrollView.documentView = _paper;
-    [_scrollView addGestureRecognizer:[[NSMagnificationGestureRecognizer alloc] initWithTarget:self
-                                                                                         action:@selector(pinch:)]];
-    _scrollView.contentView.postsBoundsChangedNotifications = YES;
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(viewportDidScroll:)
-                                               name:NSViewBoundsDidChangeNotification object:_scrollView.contentView];
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(backingDidChange:)
-                                               name:NSWindowDidChangeBackingPropertiesNotification object:nil];
-    pinToEdges(_scrollView, viewport);
+    if (_pdfBackend == OpenPanePDFBackendPDFKit) {
+        _nativePDFView = [[PDFView alloc] initWithFrame:NSZeroRect];
+        _nativePDFView.displayMode = kPDFDisplaySinglePageContinuous;
+        _nativePDFView.autoScales = YES;
+        pinToEdges(_nativePDFView, viewport);
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(nativePDFPageChanged:)
+                                                   name:PDFViewPageChangedNotification object:_nativePDFView];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(nativePDFScaleChanged:)
+                                                   name:PDFViewScaleChangedNotification object:_nativePDFView];
+    } else {
+        _scrollView = [[NSScrollView alloc] init];
+        _scrollView.hasVerticalScroller = YES;
+        _scrollView.hasHorizontalScroller = YES;
+        _scrollView.autohidesScrollers = YES;
+        _scrollView.backgroundColor = NSColor.underPageBackgroundColor;
+        _paper = [[OpenPanePaperView alloc] init];
+        _paper.preview = self;
+        _scrollView.documentView = _paper;
+        [_scrollView addGestureRecognizer:[[NSMagnificationGestureRecognizer alloc] initWithTarget:self
+                                                                                             action:@selector(pinch:)]];
+        _scrollView.contentView.postsBoundsChangedNotifications = YES;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(viewportDidScroll:)
+                                                   name:NSViewBoundsDidChangeNotification object:_scrollView.contentView];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(backingDidChange:)
+                                                   name:NSWindowDidChangeBackingPropertiesNotification object:nil];
+        pinToEdges(_scrollView, viewport);
+    }
 
     _status = [NSTextField labelWithString:@"Opening document…"];
     _status.textColor = NSColor.secondaryLabelColor;
@@ -224,7 +244,64 @@ void pinToEdges(NSView *view, NSView *container) {
 
     self.view = root;
     [self updateNavigation];
-    [self openDocument];
+    if (_nativePDFView) [self openNativePDF];
+    else [self openDocument];
+}
+
+- (void)openNativePDF {
+    NSURL *file = _fileURL;
+    __weak OpenPanePreviewController *owner = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL scoped = [file startAccessingSecurityScopedResource];
+        NSData *data = [NSData dataWithContentsOfURL:file options:NSDataReadingMappedIfSafe error:nil];
+        if (scoped) [file stopAccessingSecurityScopedResource];
+        PDFDocument *document = data ? [[PDFDocument alloc] initWithData:data] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            OpenPanePreviewController *controller = owner;
+            if (!controller) return;
+            if (!document || document.isLocked || document.pageCount == 0) {
+                controller->_status.stringValue = @"Unable to open this document.";
+                return;
+            }
+
+            controller.partCount = document.pageCount;
+            [controller populateParts];
+            controller->_nativePDFView.document = document;
+            controller->_status.hidden = YES;
+            [controller layoutPage];
+            const NSUInteger initialPage = controller->_initialPDFPage;
+            if (initialPage < document.pageCount) controller.currentPart = initialPage;
+            [controller updateNavigation];
+        });
+    });
+}
+
+- (void)nativePDFPageChanged:(NSNotification *)notification {
+    PDFPage *page = _nativePDFView.currentPage;
+    if (!page) return;
+    NSUInteger index = [_nativePDFView.document indexForPage:page];
+    if (index >= self.partCount) return;
+    _currentPart = index;
+    [self updateNavigation];
+}
+
+- (void)nativePDFScaleChanged:(NSNotification *)notification {
+    if (_layingOut || _nativePDFFitScale <= 0) return;
+    CGFloat zoom = _nativePDFView.autoScales ? minimumZoom : _nativePDFView.scaleFactor / _nativePDFFitScale;
+    if (!std::isfinite(zoom)) return;
+    _zoomFactor = std::clamp(zoom, minimumZoom, maximumZoom);
+    [self updateNavigation];
+}
+
+- (void)applyNativePDFZoom {
+    if (_nativePDFFitScale <= 0) return;
+    _layingOut = YES;
+    _nativePDFView.autoScales = NO;
+    _nativePDFView.maxScaleFactor = _nativePDFFitScale * maximumZoom;
+    _nativePDFView.minScaleFactor = _nativePDFFitScale * minimumZoom;
+    _nativePDFView.scaleFactor = _nativePDFFitScale * _zoomFactor;
+    _nativePDFView.autoScales = _zoomFactor == minimumZoom;
+    _layingOut = NO;
 }
 
 - (void)openDocument {
@@ -272,13 +349,7 @@ void pinToEdges(NSView *view, NSView *container) {
         return;
     }
 
-    BOOL workbook = [_fileExtension isEqualToString:@"xlsx"];
-    NSString *unit = [_fileExtension isEqualToString:@"pptx"] ? @"Slide" : @"Page";
-    for (NSUInteger part = 0; part < self.partCount; part++) {
-        NSString *title = workbook ? document.partNames[part] :
-            [NSString stringWithFormat:@"%@ %lu of %lu", unit, (unsigned long)part + 1, (unsigned long)self.partCount];
-        [_parts addItemWithTitle:title];
-    }
+    [self populateParts];
     if (_continuous) {
         _pageSources = sources;
         [self layoutPage];
@@ -288,10 +359,28 @@ void pinToEdges(NSView *view, NSView *container) {
     [self updateNavigation];
 }
 
+- (void)populateParts {
+    BOOL workbook = [_fileExtension isEqualToString:@"xlsx"];
+    NSString *unit = [_fileExtension isEqualToString:@"pptx"] ? @"Slide" : @"Page";
+    for (NSUInteger part = 0; part < self.partCount; part++) {
+        NSString *title = workbook ? _document.partNames[part] :
+            [NSString stringWithFormat:@"%@ %lu of %lu", unit, (unsigned long)part + 1, (unsigned long)self.partCount];
+        [_parts addItemWithTitle:title];
+    }
+}
+
 - (void)setCurrentPart:(NSUInteger)currentPart {
+    if (_pdfBackend == OpenPanePDFBackendPDFKit && self.partCount == 0) {
+        _initialPDFPage = currentPart;
+        return;
+    }
     if (currentPart >= self.partCount || currentPart == _currentPart) return;
     _currentPart = currentPart;
-    if (_continuous && currentPart < _pageFrames.size()) {
+    if (_nativePDFView) {
+        PDFPage *page = [_nativePDFView.document pageAtIndex:currentPart];
+        if (page) [_nativePDFView goToPage:page];
+        [self updateNavigation];
+    } else if (_continuous && currentPart < _pageFrames.size()) {
         _layingOut = YES;
         [self scrollToPoint:NSMakePoint(NSMinX(_lastViewport), NSMinY(_pageFrames[currentPart]) - pageInset)];
         _layingOut = NO;
@@ -306,7 +395,8 @@ void pinToEdges(NSView *view, NSView *container) {
     if (!std::isfinite(zoomFactor)) return;
     _zoomFactor = std::clamp(zoomFactor, minimumZoom, maximumZoom);
     [self updateNavigation];
-    [self layoutPage];
+    if (_nativePDFView) [self applyNativePDFZoom];
+    else [self layoutPage];
 }
 
 - (void)pinch:(NSMagnificationGestureRecognizer *)gesture {
@@ -396,6 +486,15 @@ void pinToEdges(NSView *view, NSView *container) {
 }
 
 - (void)layoutPage {
+    if (_nativePDFView) {
+        if (!_nativePDFView.document) return;
+        CGFloat fit = _nativePDFView.scaleFactorForSizeToFit;
+        if (std::isfinite(fit) && fit > 0 && fabs(fit - _nativePDFFitScale) > 0.001) {
+            _nativePDFFitScale = fit;
+            [self applyNativePDFZoom];
+        }
+        return;
+    }
     [self layoutPageAtFocus:NSMakePoint(_scrollView.contentSize.width / 2, 0) moving:NO];
 }
 

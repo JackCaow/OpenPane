@@ -97,6 +97,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import kotlin.math.ceil
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -689,6 +690,7 @@ private data class OfficeTile(val origin: IntOffset, val twips: IntSize, val pix
 
 private data class OfficeFrame(val tile: OfficeTile, val bitmap: ImageBitmap, val headers: OfficeGridHeaders?)
 
+private const val SHARP_TILE_SIDE = 768
 private const val SHARP_CACHE_PIXELS = 48 * 1024 * 1024 / 4
 
 private fun previewWindow(
@@ -706,6 +708,54 @@ private fun previewWindow(
 
 private fun IntRect.covers(area: IntRect): Boolean =
     left <= area.left && top <= area.top && right >= area.right && bottom >= area.bottom
+
+private fun missingSharpTile(
+    region: IntRect, pages: List<IntRect>, scale: Float, frames: List<OfficeFrame>,
+): OfficeTile? {
+    val span = (SHARP_TILE_SIDE / scale).toInt().coerceAtLeast(1)
+    for (page in pages) {
+        val wanted = page.intersect(region)
+        if (wanted.width <= 0 || wanted.height <= 0) continue
+        val firstX = page.left + (wanted.left - page.left) / span * span
+        val firstY = page.top + (wanted.top - page.top) / span * span
+        for (y in firstY until wanted.bottom step span) {
+            for (x in firstX until wanted.right step span) {
+                val extent = IntSize(minOf(span, page.right - x), minOf(span, page.bottom - y))
+                val area = IntRect(IntOffset(x, y), extent)
+                if (hasSharpCoverage(area.intersect(wanted), scale, frames)) continue
+                val pixels = IntSize(
+                    ceil(extent.width * scale).toInt().coerceIn(1, SHARP_TILE_SIDE),
+                    ceil(extent.height * scale).toInt().coerceIn(1, SHARP_TILE_SIDE),
+                )
+                return OfficeTile(area.topLeft, extent, pixels)
+            }
+        }
+    }
+    return null
+}
+
+private fun hasSharpCoverage(area: IntRect, scale: Float, frames: List<OfficeFrame>): Boolean {
+    var missing = listOf(area)
+    for (frame in frames) {
+        if (frame.tile.rasterScale < scale * 0.99f) continue
+        val tileArea = frame.tile.area
+        missing = missing.flatMap { rect ->
+            val overlap = rect.intersect(tileArea)
+            if (overlap.width <= 0 || overlap.height <= 0) {
+                listOf(rect)
+            } else {
+                listOf(
+                    IntRect(rect.left, rect.top, rect.right, overlap.top),
+                    IntRect(rect.left, overlap.bottom, rect.right, rect.bottom),
+                    IntRect(rect.left, overlap.top, overlap.left, overlap.bottom),
+                    IntRect(overlap.right, overlap.top, rect.right, overlap.bottom),
+                ).filter { it.width > 0 && it.height > 0 }
+            }
+        }
+        if (missing.isEmpty()) return true
+    }
+    return false
+}
 
 @Composable
 private fun OfficePartSurface(
@@ -793,7 +843,7 @@ private fun OfficePartSurface(
         }
         val visibleWidth = minOf((viewport.width / scale).roundToInt(), documentSize.width).coerceAtLeast(1)
         val visibleHeight = minOf((viewport.height / scale).roundToInt(), documentSize.height).coerceAtLeast(1)
-        val rasterZoom = if (format == OfficeFormat.PDF) {
+        val rasterZoom = if (isContinuous) {
             listOf(1f, 1.25f, 1.5f, 2f, 3f, 4f, 5f).first { it >= zoom }
         } else zoom
         val rasterScale = minOf(
@@ -808,17 +858,18 @@ private fun OfficePartSurface(
                 (visibleHeight * rasterScale).roundToInt().coerceAtLeast(1)),
         )
         var rendered by remember(viewport) { mutableStateOf<OfficeFrame?>(null) }
-        var sharpFrames by remember(viewport) { mutableStateOf<List<OfficeFrame>>(emptyList()) }
-        var previews by remember(viewport) { mutableStateOf<List<OfficeFrame>>(emptyList()) }
+        var sharpFrames by remember(document, part) { mutableStateOf<List<OfficeFrame>>(emptyList()) }
+        var previews by remember(document, part) { mutableStateOf<List<OfficeFrame>>(emptyList()) }
         var settledTile by remember(viewport) { mutableStateOf<OfficeTile?>(null) }
         val latestTile by rememberUpdatedState(tile)
         val latestDirection by rememberUpdatedState(viewportState.value.direction)
         val latestScale by rememberUpdatedState(scale)
+        val latestSharpScale by rememberUpdatedState(baseScale * rasterZoom)
         val currentSlideSwipe by rememberUpdatedState(onSlideSwipe)
         if (isContinuous) {
             LaunchedEffect(document, part, viewport) {
                 snapshotFlow { latestTile }.collectLatest {
-                    delay(95)
+                    if (settledTile != null) delay(95)
                     settledTile = it
                 }
             }
@@ -834,27 +885,46 @@ private fun OfficePartSurface(
                 snapshotFlow { latestTile }.conflate().collect { rendered = paint(it) }
                 return@LaunchedEffect
             }
-            var attemptedTile: OfficeTile? = null
             var attemptedPreview: OfficeTile? = null
             snapshotFlow { latestTile to settledTile }.conflate().collect {
                 while (true) {
                     val visible = latestTile
-                    fun hasSharpTile(covering: IntRect) = sharpFrames.any {
-                        it.tile.area.covers(covering) && it.tile.rasterScale >= visible.rasterScale * 0.99f
+                    val targetScale = latestSharpScale
+                    val missingVisible = missingSharpTile(visible.area, document.pageFrames, targetScale, sharpFrames)
+                    val nextSharp = if (missingVisible == null) {
+                        val ahead = previewWindow(visible.area, documentSize, latestDirection, 0.30f, 0f)
+                        missingSharpTile(ahead, document.pageFrames, targetScale, sharpFrames)
+                    } else if (sharpFrames.isEmpty() || visible == settledTile) {
+                        missingVisible
+                    } else {
+                        null
                     }
-                    if ((sharpFrames.isEmpty() || visible == settledTile) &&
-                        visible != attemptedTile && !hasSharpTile(visible.area)
-                    ) {
-                        attemptedTile = visible
-                        val frames = sharpFrames + paint(visible)
+                    if (nextSharp != null) {
+                        val frame = paint(nextSharp)
+                        val current = latestTile.area
+                        val retainedArea = previewWindow(current, documentSize, latestDirection, 0.30f, 0.35f)
+                        val overlap = nextSharp.area.intersect(retainedArea)
+                        if (overlap.width <= 0 || overlap.height <= 0) continue
+                        val frames = (sharpFrames + frame).toMutableList()
                         var pixels = frames.sumOf { it.tile.pixelCount }
-                        var firstKept = 0
-                        while (pixels > SHARP_CACHE_PIXELS) pixels -= frames[firstKept++].tile.pixelCount
-                        sharpFrames = frames.drop(firstKept)
+                        while (pixels > SHARP_CACHE_PIXELS) {
+                            val index = frames.indexOfFirst {
+                                val visibleOverlap = it.tile.area.intersect(current)
+                                visibleOverlap.width <= 0 || visibleOverlap.height <= 0
+                            }.takeIf { it >= 0 } ?: frames.indexOfFirst {
+                                it.tile.rasterScale < latestSharpScale * 0.99f
+                            }
+                            if (index < 0) break
+                            pixels -= frames.removeAt(index).tile.pixelCount
+                        }
+                        sharpFrames = frames
+                        if (frame !in frames && visible == latestTile) break
                         continue
                     }
-                    val lookahead = previewWindow(visible.area, documentSize, latestDirection, 0.28f, 0f)
-                    if (hasSharpTile(lookahead) || previews.any { it.tile.area.covers(lookahead) }) break
+                    if (missingVisible == null || previews.any {
+                            it.tile.area.covers(missingVisible.area.intersect(visible.area))
+                        }
+                    ) break
                     val area = previewWindow(visible.area, documentSize, latestDirection, 0.90f, 0.35f)
                     val previewScale = minOf(
                         latestScale * 0.5f, 1200f / maxOf(area.width, area.height),
@@ -919,8 +989,8 @@ private fun OfficePartSurface(
                         image.bitmap,
                         dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
                         dstSize = IntSize(
-                            (image.tile.twips.width * scale).roundToInt().coerceAtLeast(1),
-                            (image.tile.twips.height * scale).roundToInt().coerceAtLeast(1),
+                            ((left + image.tile.twips.width * scale).roundToInt() - left.roundToInt()).coerceAtLeast(1),
+                            ((top + image.tile.twips.height * scale).roundToInt() - top.roundToInt()).coerceAtLeast(1),
                         ),
                     )
                 }
