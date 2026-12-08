@@ -9,7 +9,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable instancetype)initWithFileURL:(NSURL *)fileURL NS_SWIFT_NAME(init(fileURL:));
 
 @property (nonatomic, readonly) NSUInteger partCount;
-/// Zero-based position. Assign a valid index to navigate.
+/// Zero-based position. Tracks the visible page for Word and PDF.
+/// Assign a valid index to navigate.
 @property (nonatomic) NSUInteger currentPart;
 /// Relative to the fit-to-window size. Supported values are 1 through 4.
 @property (nonatomic) CGFloat zoomFactor;

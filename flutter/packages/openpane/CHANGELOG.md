@@ -1,3 +1,8 @@
+## 0.1.7
+
+- Align the Flutter package with the 0.1.7 iOS and Android SDKs.
+- Release the companion macOS SDK with sharp viewport rendering, PDF text copying, and trackpad pinch zoom.
+
 ## 0.1.6
 
 - Run Android release staging on older Python versions used by JitPack's default build image.

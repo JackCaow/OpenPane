@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.jackcaow"
-version = "0.1.6"
+version = "0.1.7"
 
 android {
     namespace = "org.openpane.flutter"

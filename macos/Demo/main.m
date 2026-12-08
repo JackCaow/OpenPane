@@ -25,6 +25,9 @@
     [mainMenu addItem:appItem];
     appItem.submenu = [[NSMenu alloc] initWithTitle:@"OpenPane"];
     [appItem.submenu addItemWithTitle:@"Quit OpenPane" action:@selector(terminate:) keyEquivalent:@"q"];
+    NSMenuItem *editItem = [mainMenu addItemWithTitle:@"Edit" action:nil keyEquivalent:@""];
+    editItem.submenu = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [editItem.submenu addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
     NSApp.mainMenu = mainMenu;
 
     NSPopUpButton *samples = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];

@@ -4,6 +4,10 @@ OpenPaneMacOS previews DOCX, XLSX, PPTX, and PDF in native macOS apps. The engin
 opens the original document and renders tiles with LibreOfficeKit. The Cocoa
 `OpenPanePreviewController` supports page, slide, and worksheet navigation.
 Hide its navigation bar to provide controls from your own AppKit interface.
+Word and PDF scroll continuously. The preview renders the visible region at
+the window's backing resolution and reuses nearby tiles during scrolling.
+Pinch on a trackpad to zoom around the gesture location. In PDFs with a
+copyable text layer, drag to select text and use Command-C or the Copy menu.
 
 The SDK targets Apple Silicon and macOS 12 or later.
 
@@ -17,7 +21,7 @@ platform :osx, '12.0'
 use_frameworks!
 
 target 'MyMacApp' do
-  pod 'OpenPaneMacOS', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/v0.1.6/OpenPaneMacOS.podspec'
+  pod 'OpenPaneMacOS', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/v0.1.7/OpenPaneMacOS.podspec'
 end
 ```
 
@@ -43,7 +47,7 @@ mkdir -p "$destination"
 
 For distribution, configure the application target with your signing identity.
 Sandboxed apps that open user-selected files need the **User Selected File ·
-Read Only** entitlement. See [the pinned SDK release](https://github.com/JackCaow/OpenPane/releases/tag/v0.1.6)
+Read Only** entitlement. See [the pinned SDK release](https://github.com/JackCaow/OpenPane/releases/tag/v0.1.7)
 for the binary package and source.
 
 ## Build the SDK
