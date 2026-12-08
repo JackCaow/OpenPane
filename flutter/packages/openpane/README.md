@@ -1,6 +1,6 @@
 # OpenPane for Flutter
 
-![OpenPane banner showing document, spreadsheet, slide, and PDF previews around a phone](https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.7/docs/images/openpane-banner.webp)
+![OpenPane banner showing document, spreadsheet, slide, and PDF previews around a phone](https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.8/docs/images/openpane-banner.webp)
 
 **Embed Word, Excel, PowerPoint, and PDF previews in your Flutter app.**
 
@@ -30,7 +30,7 @@ at higher resolutions as you zoom.
 The Flutter demo on a Xiaomi phone shows Word scrolling, Excel worksheet
 navigation, PowerPoint thumbnails, and a PDF table at 200% zoom.
 
-![Xiaomi recording of the Flutter Word, Excel, PowerPoint, and PDF previews](https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.7/docs/images/openpane-device-preview.gif)
+![Xiaomi recording of the Flutter Word, Excel, PowerPoint, and PDF previews](https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.8/docs/images/openpane-device-preview.gif)
 
 ## Install and open a file
 
@@ -88,10 +88,10 @@ Microsoft sales workbook, and NASA's IXPE presentation. **Open File** uses
 the system file picker. **Custom Preview** shows an alternate theme and
 navigation controls.
 
-[Flutter demo build instructions](https://github.com/JackCaow/OpenPane/blob/v0.1.7/flutter/README.md)
+[Flutter demo build instructions](https://github.com/JackCaow/OpenPane/blob/v0.1.8/flutter/README.md)
 
 ## Releases and licenses
 
-OpenPane uses [Apache-2.0](https://github.com/JackCaow/OpenPane/blob/v0.1.7/LICENSE).
-[Third-party notices](https://github.com/JackCaow/OpenPane/blob/v0.1.7/THIRD_PARTY_NOTICES.md)
+OpenPane uses [Apache-2.0](https://github.com/JackCaow/OpenPane/blob/v0.1.8/LICENSE).
+[Third-party notices](https://github.com/JackCaow/OpenPane/blob/v0.1.8/THIRD_PARTY_NOTICES.md)
 cover LibreOfficeKit, bundled fonts, and sample files.

@@ -52,6 +52,11 @@ private struct SampleList: View {
             List {
                 Section("Samples") {
                     sampleRows(custom: false)
+                    if let pdf = samples.first(where: { $0.fileExtension == "pdf" }) {
+                        Button("PDFKit PDF Sample") {
+                            openSample(pdf, custom: false, pdfBackend: .pdfKit)
+                        }
+                    }
                 }
                 NavigationLink {
                     List {
@@ -101,12 +106,12 @@ private struct SampleList: View {
         }
     }
 
-    private func openSample(_ sample: Sample, custom: Bool) {
+    private func openSample(_ sample: Sample, custom: Bool, pdfBackend: OfficePDFBackend = .libreOfficeKit) {
         guard let url = Bundle.main.url(forResource: sample.stem, withExtension: sample.fileExtension) else {
             importFailed = true
             return
         }
-        document = PreviewDocument(url: url, custom: custom)
+        document = PreviewDocument(url: url, custom: custom, pdfBackend: pdfBackend)
     }
 
     private func importFile(_ result: Result<URL, Error>) {
@@ -121,7 +126,7 @@ private struct SampleList: View {
             importDirectory = directory
             let target = directory.appendingPathComponent(source.lastPathComponent)
             try FileManager.default.copyItem(at: source, to: target)
-            document = PreviewDocument(url: target, custom: false)
+            document = PreviewDocument(url: target, custom: false, pdfBackend: .libreOfficeKit)
         } catch {
             removeImport()
             importFailed = true
@@ -139,6 +144,7 @@ private struct SampleList: View {
 private struct PreviewDocument: Identifiable {
     let url: URL
     let custom: Bool
+    let pdfBackend: OfficePDFBackend
 
     var id: URL { url }
 }
@@ -178,14 +184,14 @@ private struct DocumentPreview: View {
     private func previewContent(theme: OfficePreviewTheme) -> some View {
         Group {
             if document.custom {
-                if let preview = OfficeFilePreview(file: document.url, theme: theme, bottomControls: {
+                if let preview = OfficeFilePreview(file: document.url, pdfBackend: document.pdfBackend, theme: theme, bottomControls: {
                     CustomPreviewControls(controls: $0, theme: theme)
                 }) {
                     preview
                 } else {
                     unavailable
                 }
-            } else if let preview = OfficeFilePreview(file: document.url) {
+            } else if let preview = OfficeFilePreview(file: document.url, pdfBackend: document.pdfBackend) {
                 preview
             } else {
                 unavailable

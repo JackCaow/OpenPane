@@ -9,6 +9,9 @@
     NSWindow *_window;
     NSView *_previewContainer;
     OpenPanePreviewController *_preview;
+    NSURL *_file;
+    NSButton *_comparePDF;
+    NSWindow *_pdfWindow;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
@@ -43,7 +46,9 @@
     NSButton *open = [NSButton buttonWithTitle:@"Open File…" target:self action:@selector(openFile:)];
     open.keyEquivalent = @"o";
     open.keyEquivalentModifierMask = NSEventModifierFlagCommand;
-    NSStackView *toolbar = [NSStackView stackViewWithViews:@[samples, open]];
+    _comparePDF = [NSButton buttonWithTitle:@"Compare in PDFKit" target:self action:@selector(comparePDF:)];
+    _comparePDF.enabled = NO;
+    NSStackView *toolbar = [NSStackView stackViewWithViews:@[samples, open, _comparePDF]];
     toolbar.edgeInsets = NSEdgeInsetsMake(8, 12, 8, 12);
 
     _previewContainer = [[NSView alloc] init];
@@ -108,9 +113,32 @@
         [view.bottomAnchor constraintEqualToAnchor:_previewContainer.bottomAnchor],
     ]];
     _preview = preview;
+    _file = file;
+    _comparePDF.enabled = [file.pathExtension.lowercaseString isEqualToString:@"pdf"];
     _window.subtitle = file.lastPathComponent;
 }
 
+- (void)comparePDF:(id)sender {
+    if (!_comparePDF.enabled || !_file) return;
+    OpenPanePreviewController *preview = [[OpenPanePreviewController alloc] initWithFileURL:_file
+                                                                                 pdfBackend:OpenPanePDFBackendPDFKit];
+    if (!preview) return;
+    preview.currentPart = _preview.currentPart;
+
+    if (!_pdfWindow) {
+        _pdfWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 680)
+                                                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                                                          NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+                                                  backing:NSBackingStoreBuffered defer:NO];
+        _pdfWindow.releasedWhenClosed = NO;
+        _pdfWindow.title = @"OpenPane · PDFKit Comparison";
+        _pdfWindow.contentMinSize = NSMakeSize(560, 420);
+        [_pdfWindow center];
+    }
+    _pdfWindow.contentViewController = preview;
+    _pdfWindow.subtitle = _file.lastPathComponent;
+    [_pdfWindow makeKeyAndOrderFront:nil];
+}
 @end
 
 int main(int argc, const char *argv[]) {

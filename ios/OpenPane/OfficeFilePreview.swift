@@ -1,3 +1,4 @@
+import PDFKit
 import SwiftUI
 import UIKit
 
@@ -10,15 +11,27 @@ enum OfficeFileFormat: String {
     var isContinuous: Bool { self == .word || self == .pdf }
 }
 
+/// Selects the rendering backend for PDF files. Office documents always use LibreOfficeKit.
+public enum OfficePDFBackend {
+    case libreOfficeKit
+    case pdfKit
+}
+
 public struct OfficeFilePreview: View {
     private let file: URL
     private let format: OfficeFileFormat
+    private let pdfBackend: OfficePDFBackend
     private let theme: OfficePreviewTheme
     private let customControls: ((OfficePreviewControls) -> AnyView)?
 
     /// Opens a local DOCX, XLSX, PPTX, or PDF. Keep the URL readable while this view is active.
     public init?(file: URL, theme: OfficePreviewTheme = .system) {
-        self.init(file: file, theme: theme, customControls: nil)
+        self.init(file: file, pdfBackend: .libreOfficeKit, theme: theme)
+    }
+
+    /// Opens a local file with the selected backend for PDF previews.
+    public init?(file: URL, pdfBackend: OfficePDFBackend, theme: OfficePreviewTheme = .system) {
+        self.init(file: file, pdfBackend: pdfBackend, theme: theme, customControls: nil)
     }
 
     /// Replaces the built-in bottom controls once the document is open.
@@ -27,11 +40,22 @@ public struct OfficeFilePreview: View {
         theme: OfficePreviewTheme = .system,
         @ViewBuilder bottomControls: @escaping (OfficePreviewControls) -> Controls
     ) {
-        self.init(file: file, theme: theme, customControls: { AnyView(bottomControls($0)) })
+        self.init(file: file, pdfBackend: .libreOfficeKit, theme: theme, bottomControls: bottomControls)
+    }
+
+    /// Selects the PDF backend and replaces the built-in bottom controls.
+    public init?<Controls: View>(
+        file: URL,
+        pdfBackend: OfficePDFBackend,
+        theme: OfficePreviewTheme = .system,
+        @ViewBuilder bottomControls: @escaping (OfficePreviewControls) -> Controls
+    ) {
+        self.init(file: file, pdfBackend: pdfBackend, theme: theme, customControls: { AnyView(bottomControls($0)) })
     }
 
     private init?(
         file: URL,
+        pdfBackend: OfficePDFBackend,
         theme: OfficePreviewTheme,
         customControls: ((OfficePreviewControls) -> AnyView)?
     ) {
@@ -40,13 +64,20 @@ public struct OfficeFilePreview: View {
         }
         self.file = file
         self.format = format
+        self.pdfBackend = pdfBackend
         self.theme = theme
         self.customControls = customControls
     }
 
     public var body: some View {
-        OfficeDocumentView(file: file, format: format, theme: theme, customControls: customControls)
-            .id(file)
+        Group {
+            if format == .pdf && pdfBackend == .pdfKit {
+                OfficePDFKitDocumentView(file: file, theme: theme, customControls: customControls)
+            } else {
+                OfficeDocumentView(file: file, format: format, theme: theme, customControls: customControls)
+            }
+        }
+        .id(file)
     }
 }
 
@@ -132,10 +163,10 @@ private struct OfficeDocumentView: View {
                         if format == .workbook {
                             HStack(spacing: 0) {
                                 worksheetTabs(renderer)
-                                zoomButton(controls)
+                                OfficePreviewZoomButton(controls: controls, theme: theme)
                             }
                         } else {
-                            pageBar(controls)
+                            OfficePreviewPageBar(controls: controls, theme: theme)
                             if format == .slides && renderer.partNames.count > 1 {
                                 slideStrip(renderer)
                             }
@@ -212,7 +243,19 @@ private struct OfficeDocumentView: View {
         .frame(height: 66)
     }
 
-    private func pageBar(_ controls: OfficePreviewControls) -> some View {
+    private func changePart(to index: Int, renderer: OfficeTileRenderer) {
+        guard renderer.partNames.indices.contains(index), index != part else { return }
+        zoom = positions.byPart[index]?.zoom ?? 1
+        command = nil
+        part = index
+    }
+}
+
+private struct OfficePreviewPageBar: View {
+    let controls: OfficePreviewControls
+    let theme: OfficePreviewTheme
+
+    var body: some View {
         ZStack(alignment: .trailing) {
             if controls.count > 0 {
                 HStack(spacing: 8) {
@@ -234,7 +277,7 @@ private struct OfficeDocumentView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            zoomButton(controls)
+            OfficePreviewZoomButton(controls: controls, theme: theme)
         }
         .frame(height: 44)
         .padding(.horizontal, 6)
@@ -254,8 +297,13 @@ private struct OfficeDocumentView: View {
         .disabled(!enabled)
         .accessibilityLabel(Text(label))
     }
+}
 
-    private func zoomButton(_ controls: OfficePreviewControls) -> some View {
+private struct OfficePreviewZoomButton: View {
+    let controls: OfficePreviewControls
+    let theme: OfficePreviewTheme
+
+    var body: some View {
         Button(action: controls.resetZoom) {
             Text(verbatim: "\(Int((controls.zoom * 100).rounded()))%")
                 .font(.caption.monospacedDigit())
@@ -267,12 +315,134 @@ private struct OfficeDocumentView: View {
         .buttonStyle(.plain)
         .disabled(controls.zoom == 1)
     }
+}
 
-    private func changePart(to index: Int, renderer: OfficeTileRenderer) {
-        guard renderer.partNames.indices.contains(index), index != part else { return }
-        zoom = positions.byPart[index]?.zoom ?? 1
-        command = nil
-        part = index
+private struct OfficePDFKitDocumentView: View {
+    let file: URL
+    let theme: OfficePreviewTheme
+    let customControls: ((OfficePreviewControls) -> AnyView)?
+
+    @Environment(\.displayScale) private var displayScale
+    @State private var document: PDFDocument?
+    @State private var failed = false
+    @State private var page = 0
+    @State private var zoom: CGFloat = 1
+    @State private var command: OfficeNavigation?
+
+    var body: some View {
+        Group {
+            if let document {
+                let controls = OfficePreviewControls(
+                    index: page, count: document.pageCount, sheetName: nil, zoom: zoom,
+                    navigate: { command = OfficeNavigation(page: $0) },
+                    reset: { command = OfficeNavigation(page: nil) }
+                )
+                VStack(spacing: 0) {
+                    OfficePDFKitPreview(document: document, theme: theme, command: command) { index, scale in
+                        if page != index { page = index }
+                        if zoom != scale { zoom = scale }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Rectangle()
+                        .fill(theme.border)
+                        .frame(height: 1 / displayScale)
+                        .accessibilityHidden(true)
+                    Group {
+                        if let customControls { customControls(controls) }
+                        else { OfficePreviewPageBar(controls: controls, theme: theme) }
+                    }
+                    .foregroundStyle(theme.foreground)
+                    .background(theme.controlsBackground)
+                }
+            } else if failed {
+                OfficePreviewFailure()
+            } else {
+                ProgressView()
+            }
+        }
+        .tint(theme.accent)
+        .task {
+            let url = file
+            let data = await Task.detached(priority: .userInitiated) {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                return try? Data(contentsOf: url, options: .mappedIfSafe)
+            }.value
+            guard !Task.isCancelled else { return }
+            if let data, let opened = PDFDocument(data: data), !opened.isLocked, opened.pageCount > 0 {
+                document = opened
+            } else {
+                failed = true
+            }
+        }
+    }
+}
+
+private struct OfficePDFKitPreview: UIViewRepresentable {
+    let document: PDFDocument
+    let theme: OfficePreviewTheme
+    let command: OfficeNavigation?
+    let onPosition: (Int, CGFloat) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.displayMode = .singlePageContinuous
+        view.autoScales = true
+        view.document = document
+        context.coordinator.observe(view)
+        return view
+    }
+
+    func updateUIView(_ view: PDFView, context: Context) {
+        view.backgroundColor = UIColor(theme.canvas)
+        let coordinator = context.coordinator
+        coordinator.onPosition = onPosition
+        if let command, coordinator.appliedCommand != command {
+            coordinator.appliedCommand = command
+            view.clearSelection()
+            if let index = command.page {
+                if let page = document.page(at: index) { view.go(to: page) }
+            } else {
+                let fit = view.scaleFactorForSizeToFit
+                if fit.isFinite && fit > 0 { view.scaleFactor = fit }
+                view.autoScales = true
+            }
+        }
+        coordinator.reportPosition()
+    }
+
+    final class Coordinator: NSObject {
+        var appliedCommand: OfficeNavigation?
+        var onPosition: ((Int, CGFloat) -> Void)?
+        private weak var view: PDFView?
+
+        func observe(_ view: PDFView) {
+            self.view = view
+            for name in [Notification.Name.PDFViewPageChanged, .PDFViewScaleChanged] {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(didChange(_:)), name: name, object: view
+                )
+            }
+        }
+
+        @objc private func didChange(_ notification: Notification) { reportPosition() }
+
+        func reportPosition() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let view = self.view, let document = view.document,
+                      let page = view.currentPage else { return }
+                let index = document.index(for: page)
+                guard (0..<document.pageCount).contains(index) else { return }
+                let fit = view.scaleFactorForSizeToFit
+                let ratio = fit.isFinite && fit > 0 ? view.scaleFactor / fit : 1
+                let zoom = ratio.isFinite && ratio > 0 && abs(ratio - 1) >= 0.005 ? ratio : 1
+                self.onPosition?(index, zoom)
+            }
+        }
+
+        deinit { NotificationCenter.default.removeObserver(self) }
     }
 }
 
@@ -715,6 +885,7 @@ private final class OfficeSheetHeaderView: UIView {
 }
 
 private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
+    private static let sharpTileSide: CGFloat = 768
     private static let sharpCachePixels = 48 * 1024 * 1024 / 4
     private let renderer: OfficeTileRenderer
     private let format: OfficeFileFormat
@@ -731,6 +902,7 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
     private var sharpTiles: [(tile: OfficeTile, view: UIImageView)] = []
     private var attemptedPreview: OfficeTile?
     private var pageViewport: CGRect?
+    private var pageRasterScale: CGFloat = 1
     private var pageDirection = CGPoint(x: 0, y: 1)
     private var settleTask: Task<Void, Never>?
     private var pdfTextSelection: OfficePDFTextSelection?
@@ -972,34 +1144,13 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
         let visible = visibleArea
         guard !visible.isNull, !visible.isEmpty else { return }
         reportPosition()
-        let overscan = 36 / zoomScale
-        let padded = visible.insetBy(dx: -overscan, dy: -overscan).intersection(paper.bounds)
-        let area = CGRect(
-            x: padded.minX / baseScale,
-            y: padded.minY / baseScale,
-            width: padded.width / baseScale,
-            height: padded.height / baseScale
-        ).integral.intersection(CGRect(origin: .zero, size: documentSize))
-        let rasterZoom = format == .pdf
-            ? ([1, 1.25, 1.5, 2, 3, 4, 5].first { $0 >= zoomScale } ?? zoomScale)
-            : zoomScale
-        let raster = min(
-            rasterZoom * baseScale * (window?.screen.scale ?? traitCollection.displayScale),
-            CGFloat(OPENPANE_LIBRE_OFFICE_TILE_SIDE_LIMIT) / max(area.width, area.height),
-            sqrt(3_000_000 / (area.width * area.height))
-        )
-        let tile = OfficeTile(
-            area: area,
-            pixels: CGSize(
-                width: max(1, (area.width * raster).rounded()),
-                height: max(1, (area.height * raster).rounded())
-            )
-        )
+        let screenScale = window?.screen.scale ?? traitCollection.displayScale
         if let layout = renderer.pageLayout {
             let viewport = visible.applying(CGAffineTransform(scaleX: 1 / baseScale, y: 1 / baseScale))
-            let viewportChanged = pageViewport != viewport
-            if viewportChanged || latestTile != tile {
-                if let previous = pageViewport, viewportChanged {
+            let zoomTier = [1, 1.25, 1.5, 2, 3, 4, 5].first { $0 >= zoomScale } ?? zoomScale
+            pageRasterScale = zoomTier * baseScale * screenScale
+            if pageViewport != viewport {
+                if let previous = pageViewport {
                     if abs(previous.width - viewport.width) < 1 && abs(previous.height - viewport.height) < 1 {
                         let dx = viewport.minX - previous.minX
                         let dy = viewport.minY - previous.minY
@@ -1017,9 +1168,33 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
                     }
                 }
                 pageViewport = viewport
-                if viewportChanged { updatePageBackground(layout, visible: visible, viewport: viewport) }
+                attemptedTile = nil
+                updatePageBackground(layout, visible: visible, viewport: viewport)
             }
+            renderLatest()
+            return
         }
+
+        let overscan = 36 / zoomScale
+        let padded = visible.insetBy(dx: -overscan, dy: -overscan).intersection(paper.bounds)
+        let area = CGRect(
+            x: padded.minX / baseScale,
+            y: padded.minY / baseScale,
+            width: padded.width / baseScale,
+            height: padded.height / baseScale
+        ).integral.intersection(CGRect(origin: .zero, size: documentSize))
+        let raster = min(
+            zoomScale * baseScale * screenScale,
+            CGFloat(OPENPANE_LIBRE_OFFICE_TILE_SIDE_LIMIT) / max(area.width, area.height),
+            sqrt(3_000_000 / (area.width * area.height))
+        )
+        let tile = OfficeTile(
+            area: area,
+            pixels: CGSize(
+                width: max(1, (area.width * raster).rounded()),
+                height: max(1, (area.height * raster).rounded())
+            )
+        )
         latestTile = tile
         renderLatest()
     }
@@ -1049,16 +1224,25 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
     }
 
     private func renderLatest() {
-        guard renderTask == nil, let tile = latestTile else { return }
-        if let viewport = pageViewport, hasImage {
-            if settleTask != nil || attemptedTile == tile || hasSharpTile(covering: viewport, at: tile.rasterScale) {
-                let lookahead = previewArea(for: viewport, ahead: 0.28, behind: 0)
-                if !hasSharpTile(covering: lookahead, at: tile.rasterScale),
-                   !previewTiles.contains(where: { $0?.area.contains(lookahead) == true }) {
-                    renderPreview(previewArea(for: viewport, ahead: 0.90, behind: 0.35))
+        guard renderTask == nil else { return }
+        let tile: OfficeTile
+        if let viewport = pageViewport, let layout = renderer.pageLayout {
+            let missingVisible = missingSharpTile(in: viewport, layout: layout)
+            if let missingVisible {
+                if hasImage && settleTask != nil {
+                    let covered = previewTiles.contains { $0?.area.contains(missingVisible.area.intersection(viewport)) == true }
+                    if !covered { renderPreview(previewArea(for: viewport, ahead: 0.90, behind: 0.35)) }
+                    return
                 }
-                return
+                tile = missingVisible
+            } else {
+                let lookahead = previewArea(for: viewport, ahead: 0.30, behind: 0)
+                guard let missingAhead = missingSharpTile(in: lookahead, layout: layout) else { return }
+                tile = missingAhead
             }
+        } else {
+            guard let latestTile else { return }
+            tile = latestTile
         }
         guard attemptedTile != tile else { return }
         let includesSheetHeaders = sheetHeaders != nil
@@ -1068,8 +1252,9 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
             renderTask = nil
             attemptedTile = tile
             if let (image, headers) = frame {
-                if pageViewport != nil {
-                    cacheSharpTile(tile, image: image)
+                if let viewport = pageViewport {
+                    let retainedArea = previewArea(for: viewport, ahead: 0.30, behind: 0.35)
+                    if tile.area.intersects(retainedArea) { cacheSharpTile(tile, image: image, viewport: viewport) }
                 } else {
                     renderedTile = tile
                     tileView.image = image
@@ -1085,22 +1270,61 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
         }
     }
 
-    private func hasSharpTile(covering area: CGRect, at rasterScale: CGFloat) -> Bool {
-        sharpTiles.contains { $0.tile.area.contains(area) && $0.tile.rasterScale >= rasterScale * 0.99 }
+    private func missingSharpTile(in region: CGRect, layout: OfficePageLayout) -> OfficeTile? {
+        let scale = pageRasterScale
+        let span = max(1, floor(Self.sharpTileSide / scale))
+        for page in layout.pages {
+            let wanted = page.frame.intersection(region)
+            guard !wanted.isEmpty else { continue }
+            let firstX = page.frame.minX + floor((wanted.minX - page.frame.minX) / span) * span
+            let firstY = page.frame.minY + floor((wanted.minY - page.frame.minY) / span) * span
+            for y in stride(from: firstY, to: wanted.maxY, by: span) {
+                for x in stride(from: firstX, to: wanted.maxX, by: span) {
+                    let area = CGRect(x: x, y: y, width: span, height: span).intersection(page.frame)
+                    if hasSharpCoverage(area.intersection(wanted), at: scale) { continue }
+                    return OfficeTile(area: area, pixels: CGSize(
+                        width: min(Self.sharpTileSide, max(1, ceil(area.width * scale))),
+                        height: min(Self.sharpTileSide, max(1, ceil(area.height * scale)))
+                    ))
+                }
+            }
+        }
+        return nil
     }
 
-    private func cacheSharpTile(_ tile: OfficeTile, image: UIImage) {
+    private func hasSharpCoverage(_ area: CGRect, at rasterScale: CGFloat) -> Bool {
+        var missing = [area]
+        for (tile, _) in sharpTiles where tile.rasterScale >= rasterScale * 0.99 && tile.area.intersects(area) {
+            missing = missing.flatMap { rect in
+                let overlap = rect.intersection(tile.area)
+                guard !overlap.isEmpty else { return [rect] }
+                return [
+                    CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: overlap.minY - rect.minY),
+                    CGRect(x: rect.minX, y: overlap.maxY, width: rect.width, height: rect.maxY - overlap.maxY),
+                    CGRect(x: rect.minX, y: overlap.minY, width: overlap.minX - rect.minX, height: overlap.height),
+                    CGRect(x: overlap.maxX, y: overlap.minY, width: rect.maxX - overlap.maxX, height: overlap.height)
+                ].filter { !$0.isEmpty }
+            }
+            if missing.isEmpty { return true }
+        }
+        return false
+    }
+
+    private func cacheSharpTile(_ tile: OfficeTile, image: UIImage, viewport: CGRect) {
         let view = UIImageView(image: image)
         view.contentMode = .scaleToFill
         place(tile, in: view)
-        // Put higher-density content above older or lower-density coverage.
+        // Keep low-resolution coverage below every sharp tile, even when it arrives later.
         let next = sharpTiles.filter { $0.tile.rasterScale > tile.rasterScale }
             .min { $0.tile.rasterScale < $1.tile.rasterScale }?.view
         paper.insertSubview(view, belowSubview: next ?? tileView)
         sharpTiles.append((tile, view))
         var pixels = sharpTiles.reduce(0) { $0 + $1.tile.pixelCount }
         while pixels > Self.sharpCachePixels {
-            let evicted = sharpTiles.removeFirst()
+            let index = sharpTiles.firstIndex { !$0.tile.area.intersects(viewport) }
+                ?? sharpTiles.firstIndex { $0.tile.rasterScale < pageRasterScale * 0.99 }
+            guard let index else { break }
+            let evicted = sharpTiles.remove(at: index)
             evicted.view.removeFromSuperview()
             pixels -= evicted.tile.pixelCount
         }

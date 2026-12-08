@@ -4,8 +4,8 @@
 
 **Embed Word, Excel, PowerPoint, and PDF previews in your mobile app.**
 
-OpenPane renders original documents on-device with LibreOfficeKit. Give it a
-readable local file and display it in Flutter, Jetpack Compose, or SwiftUI.
+OpenPane renders original documents on-device with LibreOfficeKit by default.
+Give it a readable local file and display it in Flutter, Jetpack Compose, or SwiftUI.
 
 [Flutter package](https://pub.dev/packages/openpane) ·
 [Install](#install-and-open-a-file) ·
@@ -37,7 +37,7 @@ a table in the annual report PDF.
 
 ## Install and open a file
 
-The v0.1.7 release supports **Android 10+ on ARM64** and **iOS 15+ on
+The v0.1.8 release supports **Android 10+ on ARM64** and **iOS 15+ on
 ARM64 iPhones**. The host app handles file picking or downloading and keeps the
 local file readable while the preview is open.
 
@@ -80,7 +80,7 @@ maven {
 
 ```kotlin
 dependencies {
-    implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.7")
+    implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.8")
 }
 ```
 
@@ -90,7 +90,7 @@ Call `OfficePreview(file = localFile)` from Compose after importing
 ### iOS · SwiftUI
 
 In Xcode, add the package at `https://github.com/JackCaow/OpenPane.git` from
-version `0.1.7` and select **OpenPane**.
+version `0.1.8` and select **OpenPane**.
 
 ```swift
 import OpenPane
@@ -110,8 +110,16 @@ struct ReportPreview: View {
 For CocoaPods, use the versioned podspec:
 
 ```ruby
-pod 'OpenPane', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/v0.1.7/OpenPane.podspec'
+pod 'OpenPane', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/v0.1.8/OpenPane.podspec'
 ```
+
+#### Optional PDFKit backend
+
+Starting with OpenPane 0.1.8, use `OfficeFilePreview(file: url, pdfBackend: .pdfKit)`
+to display a PDF with Apple's system viewer. The `pdfBackend:` initializer also
+accepts `theme:` and `bottomControls:`. Page navigation and the controls snapshot
+work with either backend. The original initializer defaults to LibreOfficeKit,
+and Office formats always use LibreOfficeKit.
 
 ## Customize the preview
 
