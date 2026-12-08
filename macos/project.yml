@@ -1,0 +1,65 @@
+name: OpenPaneMacOS
+options:
+  deploymentTarget:
+    macOS: "12.0"
+settings:
+  base:
+    ARCHS: arm64
+    CLANG_CXX_LANGUAGE_STANDARD: c++20
+targets:
+  OpenPaneMacOS:
+    type: framework
+    platform: macOS
+    sources:
+      - OpenPanePreviewController.mm
+      - { path: OpenPanePreviewController.h, headerVisibility: public }
+      - openpane_macos.mm
+      - { path: OpenPaneMacOS.h, headerVisibility: public }
+      - { path: ../ios/OpenPane/OpenPaneLibreOfficeDocument.h, headerVisibility: public }
+      - ../ios/OpenPane/OpenPaneLibreOfficeDocument.mm
+      - ../ffi/native/openpane_ffi.cpp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.openpane.macos
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: NO
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) OPENPANE_LIBREOFFICE_ENABLED=1
+        HEADER_SEARCH_PATHS: $(inherited) "$(OPENPANE_LOK_INCLUDE)"
+        OTHER_LDFLAGS: $(inherited) -lz -framework AppKit -framework CoreGraphics -framework PDFKit
+  OpenPaneMacDemo:
+    type: application
+    platform: macOS
+    sources:
+      - Demo
+      - { path: ../samples/Insolvency-Annual-Report.docx, buildPhase: resources }
+      - { path: ../samples/Microsoft-Sales-Dashboard.xlsx, buildPhase: resources }
+      - { path: ../samples/NASA-IXPE-Mission.pptx, buildPhase: resources }
+      - { path: ../samples/Insolvency-Annual-Report.pdf, buildPhase: resources }
+    dependencies:
+      - { target: OpenPaneMacOS, embed: true }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.openpane.demo.macos
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: Demo/OpenPaneMacDemo.entitlements
+        OTHER_LDFLAGS: $(inherited) -framework AppKit -framework UniformTypeIdentifiers
+    postBuildScripts:
+      - name: Embed OpenPane runtime
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          if [ -n "${OPENPANE_MACOS_RUNTIME:-}" ]; then
+            destination="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/OpenPaneLibreOffice.app"
+            mkdir -p "$destination"
+            /usr/bin/rsync -a --extended-attributes --delete "$OPENPANE_MACOS_RUNTIME/" "$destination/"
+          fi
+schemes:
+  OpenPaneMacDemo:
+    build:
+      targets:
+        OpenPaneMacDemo: all
+  OpenPaneMacOS:
+    build:
+      targets:
+        OpenPaneMacOS: all

@@ -1,3 +1,18 @@
+## 0.1.7
+
+- Align the Flutter package with the 0.1.7 iOS and Android SDKs.
+- Release the companion macOS SDK with sharp viewport rendering, PDF text copying, and trackpad pinch zoom.
+
+## 0.1.6
+
+- Run Android release staging on older Python versions used by JitPack's default build image.
+- Publish the Flutter package alongside the matching native Apple and Android SDKs.
+
+## 0.1.5
+
+- Publish the Flutter package alongside the matching native iOS, Android, and macOS SDK versions.
+- Use the ARM64 Android AARs and iOS runtime published for v0.1.5.
+
 ## 0.1.4
 
 - Lower the ARM64 iPhone deployment target to iOS 15 and retain the bundled fonts and ICU data.

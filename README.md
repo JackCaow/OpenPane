@@ -37,9 +37,15 @@ a table in the annual report PDF.
 
 ## Install and open a file
 
-The v0.1.4 release supports **Android 10+ on ARM64** and **iOS 15+ on
+The v0.1.7 release supports **Android 10+ on ARM64** and **iOS 15+ on
 ARM64 iPhones**. The host app handles file picking or downloading and keeps the
 local file readable while the preview is open.
+
+### macOS · Cocoa/AppKit
+
+OpenPaneMacOS supports Apple Silicon on macOS 12 or later. Install the
+prebuilt SDK with CocoaPods and embed the supplied LibreOfficeKit runtime.
+See the [macOS installation and demo instructions](macos/README.md).
 
 ### Flutter
 
@@ -74,7 +80,7 @@ maven {
 
 ```kotlin
 dependencies {
-    implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.4")
+    implementation("com.github.JackCaow.OpenPane:openpane-preview:v0.1.7")
 }
 ```
 
@@ -84,7 +90,7 @@ Call `OfficePreview(file = localFile)` from Compose after importing
 ### iOS · SwiftUI
 
 In Xcode, add the package at `https://github.com/JackCaow/OpenPane.git` from
-version `0.1.4` and select **OpenPane**.
+version `0.1.7` and select **OpenPane**.
 
 ```swift
 import OpenPane
@@ -104,7 +110,7 @@ struct ReportPreview: View {
 For CocoaPods, use the versioned podspec:
 
 ```ruby
-pod 'OpenPane', :podspec => 'https://raw.githubusercontent.com/JackCaow/OpenPane/v0.1.4/OpenPane.podspec'
+pod 'OpenPane', :podspec => 'https://github.com/JackCaow/OpenPane/releases/download/v0.1.7/OpenPane.podspec'
 ```
 
 ## Customize the preview

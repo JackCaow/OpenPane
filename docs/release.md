@@ -1,47 +1,62 @@
 # Publish OpenPane
 
-A version tag publishes the prepared ARM64 runtime to GitHub Releases and
-triggers JitPack. SwiftPM and CocoaPods use the checksummed archives on GitHub
-Releases. Flutter uses the runtime XCFramework on iOS and the JitPack AARs on
-Android. JitPack imports the existing AARs byte for byte and rewrites only
-their Maven coordinates.
+A single `vX.Y.Z` tag releases the same version for every supported platform.
+Prepare the ARM64 SDK archives before pushing the tag. GitHub Actions checks
+the commit, versions, and checksums before publishing.
+
+| SDK | Published by the tag |
+| --- | --- |
+| iOS | SwiftPM archives, the CocoaPods ZIP, and `OpenPane.podspec` on GitHub Releases |
+| macOS | The CocoaPods ZIP and `OpenPaneMacOS.podspec` on the same GitHub Release |
+| Android | JitPack runtime, FFI, and preview AARs; Maven Central when enabled |
+| Flutter | `openpane` on pub.dev after the matching JitPack coordinates pass verification |
+
+JitPack imports the existing AARs byte for byte and rewrites their Maven
+coordinates. Both CocoaPods specs can be installed with `:podspec` from the
+versioned GitHub Release. The standalone `macos-v0.1.0` release remains
+available at its original URLs.
 
 ## Prepare and validate a release
 
 1. Set the same version in `flutter/packages/openpane/pubspec.yaml`,
    `flutter/packages/openpane/android/build.gradle`, both `Package.swift`
-   files, and `OpenPane.podspec`. Update the Flutter changelog.
+   files, `OpenPane.podspec`, and `OpenPaneMacOS.podspec`. Update the Flutter
+   changelog and the versioned install examples in the README files.
 2. Use the existing staged LibreOfficeKit runtime if it matches the release
    and its minimum OS version. The [runtime build instructions](../README.md)
    cover engine changes. The Android stage must target API 29 or earlier and
    contain `UPSTREAM-LICENSE.txt` and `UPSTREAM-NOTICE.txt`.
-3. Build the release archives from that checkout.
+3. Build the release archives from that checkout. Prepare `dist/macos-sdk`
+   using the [macOS packaging instructions](../macos/README.md#build-the-sdk),
+   or reuse the matching stage if the macOS SDK and runtime are unchanged.
 
    ```sh
    scripts/package-apple-sdk.sh dist/apple-ios15
    scripts/package-android-sdk.sh runtime/android-api29 dist/android
    mkdir -p dist/prepared
    cp dist/apple-ios15/*.zip dist/android/OpenPaneMaven.zip dist/prepared/
+   ditto -c -k --sequesterRsrc dist/macos-sdk dist/prepared/OpenPaneMacOSCocoaPods.zip
    (cd dist/prepared && shasum -a 256 *.zip > SHA256SUMS)
    ```
 
 4. Copy the Apple archive digests into the root and Flutter `Package.swift`
-   files, and the CocoaPods archive digest into `OpenPane.podspec`. Commit
-   and push the release inputs. Record that commit and verify the bundle.
+   files. Set the checksum in each `.podspec` to the digest of its CocoaPods
+   archive. Commit and push the release inputs. Record that commit and verify
+   the bundle. In the example below, replace `0.1.5` with your release version.
 
    ```sh
-   VERSION=0.1.4
+   VERSION=0.1.5
    git rev-parse HEAD > dist/prepared/SOURCE_COMMIT
    python3 scripts/verify-release-artifacts.py dist/prepared "$VERSION"
    gh release create "runtime-v$VERSION" --draft --target "$(git rev-parse HEAD)" \
      --title "Prepared runtime $VERSION" dist/prepared/*
-   gh workflow run release.yml -f version="$VERSION"
+   gh workflow run release.yml --ref "$(git branch --show-current)" -f version="$VERSION"
    ```
 
-5. After the manual validation succeeds, push the version tag for that exact
-   commit. The tag run publishes the Apple and Android archives to GitHub
-   Releases before requesting the matching JitPack coordinates. The GitHub job for
-   pub.dev waits for those coordinates.
+5. After validation succeeds, push the version tag for that exact commit.
+   The tag run publishes both CocoaPods specs and the SDK archives before
+   requesting the matching JitPack coordinates. The pub.dev job waits for
+   those coordinates.
 
    ```sh
    git tag "v$VERSION" "$(cat dist/prepared/SOURCE_COMMIT)"

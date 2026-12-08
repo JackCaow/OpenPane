@@ -43,11 +43,13 @@ jobs:
             --dir prepared --pattern '*.zip' --pattern SHA256SUMS --pattern SOURCE_COMMIT
           test "$(cat prepared/SOURCE_COMMIT)" = "$(git rev-parse HEAD)"
           python3 scripts/verify-release-artifacts.py prepared "$VERSION"
+          cp OpenPane.podspec OpenPaneMacOS.podspec prepared/
       - uses: actions/upload-artifact@v4
         with:
           name: prepared-release
           path: prepared/
           if-no-files-found: error
+          compression-level: 0
 
   github:
     if: github.event_name == 'push'
@@ -60,18 +62,19 @@ jobs:
         with:
           name: prepared-release
           path: prepared
-      - name: Publish versioned SDK downloads
+      - name: Publish versioned SDK archives and Podspecs
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           tag="v$VERSION"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+            jq -e '.draft == false' <<< "$release" >/dev/null
             while IFS= read -r asset; do
               name="${asset##*/}"
               local_digest="sha256:$(sha256sum "$asset" | cut -d' ' -f1)"
-              remote_digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
-                jq -r --arg name "$name" '.assets[] | select(.name == $name) | .digest')
+              remote_digest=$(jq -r --arg name "$name" '.assets[] | select(.name == $name) | .digest' <<< "$release")
               test "$local_digest" = "$remote_digest"
             done < <(find prepared -maxdepth 1 -type f -print)
           else
@@ -111,8 +114,10 @@ jobs:
           for module in runtime ffi preview; do
             artifact="$base/openpane-$module/$TAG/openpane-$module-$TAG"
             for suffix in pom aar; do
+              printf 'Checking %s.%s\n' "$artifact" "$suffix"
               curl --fail --silent --show-error --location --output /dev/null \
-                --retry 5 --retry-delay 15 --retry-all-errors --max-time 180 "$artifact.$suffix"
+                --retry 20 --retry-delay 15 --retry-max-time 300 --retry-all-errors \
+                --max-time 180 "$artifact.$suffix"
             done
           done
 

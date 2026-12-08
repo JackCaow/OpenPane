@@ -7,7 +7,12 @@
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 
 extern "C" LibreOfficeKit *op_platform_engine();
+#if TARGET_OS_OSX
+extern "C" bool op_macos_runtime_available(void);
+extern "C" void op_macos_shutdown_engine(void);
+#else
 extern "C" bool op_ios_runtime_available(void);
+#endif
 extern "C" void op_lock_engine(void);
 extern "C" void op_unlock_engine(void);
 
@@ -20,6 +25,7 @@ extern "C" void op_unlock_engine(void);
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <unordered_set>
 #include <vector>
 #include <zlib.h>
 
@@ -35,6 +41,22 @@ enum class OfficeFormat { word, workbook, slides, pdf };
 enum class MetadataKind { contentTypes, relationships, spreadsheetLinks };
 
 const void *officeQueueKey = &officeQueueKey;
+
+#if TARGET_OS_OSX
+// Accessed only on the office queue under the engine lock.
+std::unordered_set<LibreOfficeKitDocument *> openMacDocuments;
+
+void registerMacShutdown() {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationWillTerminateNotification
+                                                        object:nil queue:nil
+                                                   usingBlock:^(NSNotification *) {
+            [OpenPaneLibreOfficeDocument shutdownRuntime];
+        }];
+    });
+}
+#endif
 
 dispatch_queue_t officeQueue() {
     static dispatch_queue_t queue;
@@ -344,7 +366,11 @@ NSArray<NSValue *> *wordPageRectangles(LibreOfficeKitDocument *document) {
         const long long width = fields[2].longLongValue, height = fields[3].longLongValue;
         if (x < 0 || y < 0 || width <= 0 || height <= 0 || width > INT_MAX || height > INT_MAX ||
             x > INT_MAX - width || y > INT_MAX - height) return @[];
+#if TARGET_OS_OSX
+        [pages addObject:[NSValue valueWithRect:NSMakeRect(x, y, width, height)]];
+#else
         [pages addObject:[NSValue valueWithCGRect:CGRectMake(x, y, width, height)]];
+#endif
     }
     return pages;
 }
@@ -383,11 +409,27 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
 }
 
 + (BOOL)runtimeAvailable {
+#if TARGET_OS_OSX
+    return op_macos_runtime_available();
+#else
     return op_ios_runtime_available();
+#endif
 }
 
+#if TARGET_OS_OSX
++ (void)shutdownRuntime {
+    onOfficeQueue(^{
+        for (auto *document : openMacDocuments) {
+            document->pClass->destroy(document);
+        }
+        openMacDocuments.clear();
+        op_macos_shutdown_engine();
+    });
+}
+#endif
+
 + (instancetype)openFile:(NSURL *)file extension:(NSString *)suffix {
-    if (!op_ios_runtime_available()) return nil;
+    if (![self runtimeAvailable]) return nil;
     OfficeFormat format;
     LibreOfficeKitDocumentType type;
     if ([suffix isEqualToString:@"docx"]) {
@@ -429,6 +471,9 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
     onOfficeQueue(^{
         LibreOfficeKit *engine = op_platform_engine();
         if (!engine || !LIBREOFFICEKIT_HAS(engine, documentLoadWithOptions)) return;
+#if TARGET_OS_OSX
+        registerMacShutdown();
+#endif
         LibreOfficeKitDocument *document = engine->pClass->documentLoadWithOptions(
             engine, source.absoluteString.UTF8String, "EnableMacrosExecution=false,Batch=true");
         if (!document) return;
@@ -436,7 +481,12 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
             document->pClass->destroy(document);
             return;
         }
+#if TARGET_OS_OSX
+        document->pClass->initializeForRendering(
+            document, R"({".uno:SpellOnline":{"type":"boolean","value":"false"}})");
+#else
         document->pClass->initializeForRendering(document, nullptr);
+#endif
         int view = document->pClass->getView(document);
         if (view < 0 || !LIBREOFFICEKIT_DOCUMENT_HAS(document, setViewReadOnly)) {
             document->pClass->destroy(document);
@@ -469,6 +519,9 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
         }
         result = [[self alloc] initWithDocument:document directory:directory indexes:indexes names:names
                                      wordPages:format == OfficeFormat::word ? wordPageRectangles(document) : @[]];
+#if TARGET_OS_OSX
+        openMacDocuments.insert(document);
+#endif
     });
     if (!result) [NSFileManager.defaultManager removeItemAtURL:directory error:nil];
     return result;
@@ -494,26 +547,41 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
 - (void)dealloc {
     LibreOfficeKitDocument *document = _document;
     NSURL *directory = _directory;
+    dispatch_block_t closeDocument = ^{
+#if TARGET_OS_OSX
+        if (openMacDocuments.erase(document))
+#endif
+            document->pClass->destroy(document);
+        [NSFileManager.defaultManager removeItemAtURL:directory error:nil];
+    };
+#if TARGET_OS_OSX
+    // A desktop host can exit immediately after releasing its last document.
+    onOfficeQueue(closeDocument);
+#else
     dispatch_async(officeQueue(), ^{
         EngineAccess access;
-        document->pClass->destroy(document);
-        [NSFileManager.defaultManager removeItemAtURL:directory error:nil];
+        closeDocument();
     });
+#endif
 }
 
-- (void)selectPart:(NSInteger)part {
+- (BOOL)selectPart:(NSInteger)part {
+#if TARGET_OS_OSX
+    if (openMacDocuments.find(_document) == openMacDocuments.end()) return NO;
+#endif
     _document->pClass->setView(_document, _view);
     int nativePart = _partIndexes[part].intValue;
     if (_document->pClass->getPart(_document) != nativePart) {
         _document->pClass->setPart(_document, nativePart);
     }
+    return YES;
 }
 
 - (CGSize)sizeForPart:(NSInteger)part {
     if (part < 0 || static_cast<NSUInteger>(part) >= _partIndexes.count) return CGSizeZero;
     __block CGSize size = CGSizeZero;
     onOfficeQueue(^{
-        [self selectPart:part];
+        if (![self selectPart:part]) return;
         long width = 0;
         long height = 0;
         self->_document->pClass->getDocumentSize(self->_document, &width, &height);
@@ -536,7 +604,7 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
                                                    x, y, width, height];
     __block NSData *data;
     onOfficeQueue(^{
-        [self selectPart:part];
+        if (![self selectPart:part]) return;
         // Calc rounds each cell at the raster scale. Query at that same scale after painting.
         self->_document->pClass->setClientZoom(self->_document, pixelWidth, pixelHeight, width, height);
         char *json = self->_document->pClass->getCommandValues(self->_document, command.UTF8String);
@@ -549,25 +617,29 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
     return data;
 }
 
+#if TARGET_OS_OSX
+- (CGImageRef)renderPart:(NSInteger)part tile:(CGRect)tile pixels:(CGSize)pixels {
+#else
 - (UIImage *)renderPart:(NSInteger)part tile:(CGRect)tile pixels:(CGSize)pixels {
-    if (part < 0 || static_cast<NSUInteger>(part) >= _partIndexes.count) return nil;
+#endif
+    if (part < 0 || static_cast<NSUInteger>(part) >= _partIndexes.count) return nullptr;
     int pixelWidth = positivePixels(pixels.width);
     int pixelHeight = positivePixels(pixels.height);
     int x, y, width, height;
     if (pixelWidth == 0 || pixelHeight == 0 ||
         !tileAxis(tile.origin.x, tile.size.width, x, width) || !tileAxis(tile.origin.y, tile.size.height, y, height)) {
-        return nil;
+        return nullptr;
     }
     NSUInteger bytesPerRow = static_cast<NSUInteger>(pixelWidth) * 4;
     NSMutableData *buffer = [NSMutableData dataWithLength:bytesPerRow * pixelHeight];
-    __block int mode;
+    __block int mode = -1;
     onOfficeQueue(^{
-        [self selectPart:part];
+        if (![self selectPart:part]) return;
         mode = self->_document->pClass->getTileMode(self->_document);
         self->_document->pClass->paintTile(self->_document, static_cast<unsigned char *>(buffer.mutableBytes),
             pixelWidth, pixelHeight, x, y, width, height);
     });
-    if (mode != LOK_TILEMODE_RGBA && mode != LOK_TILEMODE_BGRA) return nil;
+    if (mode != LOK_TILEMODE_RGBA && mode != LOK_TILEMODE_BGRA) return nullptr;
     const auto order = static_cast<CGBitmapInfo>(
         mode == LOK_TILEMODE_RGBA ? kCGBitmapByteOrder32Big : kCGBitmapByteOrder32Little);
     const auto alpha = static_cast<CGBitmapInfo>(
@@ -577,11 +649,15 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
     CGDataProviderRef provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)buffer);
     CGImageRef image = colors && provider ? CGImageCreate(pixelWidth, pixelHeight, 8, 32, bytesPerRow, colors,
         layout, provider, nullptr, false, kCGRenderingIntentDefault) : nullptr;
-    UIImage *output = image ? [UIImage imageWithCGImage:image] : nil;
-    if (image) CGImageRelease(image);
     if (provider) CGDataProviderRelease(provider);
     if (colors) CGColorSpaceRelease(colors);
+#if TARGET_OS_OSX
+    return image;
+#else
+    UIImage *output = image ? [UIImage imageWithCGImage:image] : nil;
+    if (image) CGImageRelease(image);
     return output;
+#endif
 }
 
 @end
@@ -591,12 +667,19 @@ bool tileAxis(CGFloat origin, CGFloat length, int &first, int &extent) {
 @implementation OpenPaneLibreOfficeDocument
 
 + (BOOL)runtimeAvailable { return NO; }
+#if TARGET_OS_OSX
++ (void)shutdownRuntime {}
+#endif
 + (instancetype)openFile:(NSURL *)file extension:(NSString *)suffix { return nil; }
 - (NSArray<NSString *> *)partNames { return @[]; }
 - (NSArray<NSValue *> *)wordPages { return @[]; }
 - (CGSize)sizeForPart:(NSInteger)part { return CGSizeZero; }
 - (NSData *)headerDataForPart:(NSInteger)part tile:(CGRect)tile pixels:(CGSize)pixels { return nil; }
+#if TARGET_OS_OSX
+- (CGImageRef)renderPart:(NSInteger)part tile:(CGRect)tile pixels:(CGSize)pixels { return nullptr; }
+#else
 - (UIImage *)renderPart:(NSInteger)part tile:(CGRect)tile pixels:(CGSize)pixels { return nil; }
+#endif
 
 @end
 
