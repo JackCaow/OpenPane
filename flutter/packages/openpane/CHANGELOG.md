@@ -1,3 +1,8 @@
+## 0.1.10
+
+- Ship the corrected iOS preview framework with the LibreOfficeKit bridge enabled.
+- Fix blank regions during rapid scrolling in the native Android and iOS Word and PDF previews.
+
 ## 0.1.9
 
 - Fix blank regions during rapid scrolling in the native Android and iOS Word and PDF previews. Cached high-resolution and fallback tiles now cover the visible content before rendering is deferred.

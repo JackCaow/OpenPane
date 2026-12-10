@@ -1,6 +1,6 @@
 name: openpane
 description: Native LibreOfficeKit previews for Word, Excel, PowerPoint and PDF in Flutter apps.
-version: 0.1.9
+version: 0.1.10
 repository: https://github.com/JackCaow/OpenPane
 
 environment:
