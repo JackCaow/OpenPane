@@ -1230,7 +1230,11 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
             let missingVisible = missingSharpTile(in: viewport, layout: layout)
             if let missingVisible {
                 if hasImage && settleTask != nil {
-                    let covered = previewTiles.contains { $0?.area.contains(missingVisible.area.intersection(viewport)) == true }
+                    let cachedAreas = sharpTiles.map { $0.tile.area } + previewTiles.compactMap { $0?.area }
+                    let covered = layout.pages.allSatisfy { page in
+                        let visiblePage = page.frame.intersection(viewport)
+                        return visiblePage.isEmpty || hasTileCoverage(visiblePage, by: cachedAreas)
+                    }
                     if !covered { renderPreview(previewArea(for: viewport, ahead: 0.90, behind: 0.35)) }
                     return
                 }
@@ -1273,6 +1277,9 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
     private func missingSharpTile(in region: CGRect, layout: OfficePageLayout) -> OfficeTile? {
         let scale = pageRasterScale
         let span = max(1, floor(Self.sharpTileSide / scale))
+        let sharpAreas = sharpTiles.compactMap { frame in
+            frame.tile.rasterScale >= scale * 0.99 ? frame.tile.area : nil
+        }
         for page in layout.pages {
             let wanted = page.frame.intersection(region)
             guard !wanted.isEmpty else { continue }
@@ -1281,7 +1288,7 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
             for y in stride(from: firstY, to: wanted.maxY, by: span) {
                 for x in stride(from: firstX, to: wanted.maxX, by: span) {
                     let area = CGRect(x: x, y: y, width: span, height: span).intersection(page.frame)
-                    if hasSharpCoverage(area.intersection(wanted), at: scale) { continue }
+                    if hasTileCoverage(area.intersection(wanted), by: sharpAreas) { continue }
                     return OfficeTile(area: area, pixels: CGSize(
                         width: min(Self.sharpTileSide, max(1, ceil(area.width * scale))),
                         height: min(Self.sharpTileSide, max(1, ceil(area.height * scale)))
@@ -1292,11 +1299,12 @@ private final class OfficeScrollView: UIScrollView, UIScrollViewDelegate, UIGest
         return nil
     }
 
-    private func hasSharpCoverage(_ area: CGRect, at rasterScale: CGFloat) -> Bool {
+    private func hasTileCoverage(_ area: CGRect, by tileAreas: [CGRect]) -> Bool {
         var missing = [area]
-        for (tile, _) in sharpTiles where tile.rasterScale >= rasterScale * 0.99 && tile.area.intersects(area) {
+        for tileArea in tileAreas where tileArea.intersects(area) {
+            if tileArea.contains(area) { return true }
             missing = missing.flatMap { rect in
-                let overlap = rect.intersection(tile.area)
+                let overlap = rect.intersection(tileArea)
                 guard !overlap.isEmpty else { return [rect] }
                 return [
                     CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: overlap.minY - rect.minY),

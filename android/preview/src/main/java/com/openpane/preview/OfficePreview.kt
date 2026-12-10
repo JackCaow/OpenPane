@@ -713,6 +713,7 @@ private fun missingSharpTile(
     region: IntRect, pages: List<IntRect>, scale: Float, frames: List<OfficeFrame>,
 ): OfficeTile? {
     val span = (SHARP_TILE_SIDE / scale).toInt().coerceAtLeast(1)
+    val sharpAreas = frames.filter { it.tile.rasterScale >= scale * 0.99f }.map { it.tile.area }
     for (page in pages) {
         val wanted = page.intersect(region)
         if (wanted.width <= 0 || wanted.height <= 0) continue
@@ -722,7 +723,7 @@ private fun missingSharpTile(
             for (x in firstX until wanted.right step span) {
                 val extent = IntSize(minOf(span, page.right - x), minOf(span, page.bottom - y))
                 val area = IntRect(IntOffset(x, y), extent)
-                if (hasSharpCoverage(area.intersect(wanted), scale, frames)) continue
+                if (hasTileCoverage(area.intersect(wanted), sharpAreas)) continue
                 val pixels = IntSize(
                     ceil(extent.width * scale).toInt().coerceIn(1, SHARP_TILE_SIDE),
                     ceil(extent.height * scale).toInt().coerceIn(1, SHARP_TILE_SIDE),
@@ -734,11 +735,10 @@ private fun missingSharpTile(
     return null
 }
 
-private fun hasSharpCoverage(area: IntRect, scale: Float, frames: List<OfficeFrame>): Boolean {
+private fun hasTileCoverage(area: IntRect, tileAreas: List<IntRect>): Boolean {
     var missing = listOf(area)
-    for (frame in frames) {
-        if (frame.tile.rasterScale < scale * 0.99f) continue
-        val tileArea = frame.tile.area
+    for (tileArea in tileAreas) {
+        if (tileArea.covers(area)) return true
         missing = missing.flatMap { rect ->
             val overlap = rect.intersect(tileArea)
             if (overlap.width <= 0 || overlap.height <= 0) {
@@ -921,8 +921,11 @@ private fun OfficePartSurface(
                         if (frame !in frames && visible == latestTile) break
                         continue
                     }
-                    if (missingVisible == null || previews.any {
-                            it.tile.area.covers(missingVisible.area.intersect(visible.area))
+                    if (missingVisible == null) break
+                    val cachedAreas = sharpFrames.map { it.tile.area } + previews.map { it.tile.area }
+                    if (document.pageFrames.all { page ->
+                            val visiblePage = page.intersect(visible.area)
+                            visiblePage.width <= 0 || visiblePage.height <= 0 || hasTileCoverage(visiblePage, cachedAreas)
                         }
                     ) break
                     val area = previewWindow(visible.area, documentSize, latestDirection, 0.90f, 0.35f)

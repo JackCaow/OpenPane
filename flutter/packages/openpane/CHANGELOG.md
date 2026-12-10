@@ -1,3 +1,8 @@
+## 0.1.9
+
+- Fix blank regions during rapid scrolling in the native Android and iOS Word and PDF previews. Cached high-resolution and fallback tiles now cover the visible content before rendering is deferred.
+- Align the Flutter package with the 0.1.9 native SDKs.
+
 ## 0.1.8
 
 - Align the Flutter package with the 0.1.8 native SDKs and matching runtimes.
