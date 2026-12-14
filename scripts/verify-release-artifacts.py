@@ -77,7 +77,10 @@ def verify(directory: Path, version: str) -> None:
                 if library["SupportedPlatform"] != platform or library["SupportedArchitectures"] != ["arm64"]:
                     raise ValueError(f"{archive} must contain a {platform} ARM64 framework.")
                 slice_path = f"{xcframework}/{library['LibraryIdentifier']}"
-                apple.getinfo(f"{slice_path}/{library['BinaryPath']}")
+                binary_path = f"{slice_path}/{library['BinaryPath']}"
+                apple.getinfo(binary_path)
+                if name == "OpenPane" and b"_op_ios_runtime_available\x00" not in apple.read(binary_path):
+                    raise ValueError(f"{archive} contains an OpenPane framework built without the iOS LibreOfficeKit bridge.")
                 if name == "OpenPaneRuntime":
                     for resource in ("ICU.dat", "OfficePreviewLicense.txt", "offapi.rdb"):
                         apple.getinfo(f"{slice_path}/{library['LibraryPath']}/{resource}")

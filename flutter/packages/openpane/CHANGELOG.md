@@ -1,3 +1,19 @@
+## 0.1.11
+
+- Improve DOCX pagination for hidden table end marks and pages with floating shapes in the temporary Flutter preview copy.
+- Draw a static Excel region map when the workbook includes cached district boundaries and a complete local data range. Unsupported maps keep their original drawing.
+- Accept xml 6.6.1 and 7.x. The native runtime remains at 0.1.10.
+
+## 0.1.10
+
+- Ship the corrected iOS preview framework with the LibreOfficeKit bridge enabled.
+- Fix blank regions during rapid scrolling in the native Android and iOS Word and PDF previews.
+
+## 0.1.9
+
+- Fix blank regions during rapid scrolling in the native Android and iOS Word and PDF previews. Cached high-resolution and fallback tiles now cover the visible content before rendering is deferred.
+- Align the Flutter package with the 0.1.9 native SDKs.
+
 ## 0.1.8
 
 - Align the Flutter package with the 0.1.8 native SDKs and matching runtimes.

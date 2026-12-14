@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:xml/xml.dart';
 
 import 'office_engine.dart';
+import 'preview_package.dart';
 
 class OfficeInput {
   const OfficeInput.sample(this.name, this.format) : _import = null;
@@ -28,29 +29,29 @@ class OfficeInput {
     final imported = _import;
     if (imported == null) {
       final data = await rootBundle.load('assets/samples/$name');
-      return file.writeAsBytes(
+      await file.writeAsBytes(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
       );
-    }
-
-    final length = await imported.length();
-    if (length < 1 || length > _fileLimit) {
-      throw const FormatException('Unsupported file size');
-    }
-    final sink = file.openWrite();
-    try {
-      var written = 0;
-      await sink.addStream(
-        imported.openRead().map((chunk) {
-          written += chunk.length;
-          if (written > _fileLimit) {
-            throw const FormatException('Unsupported file size');
-          }
-          return chunk;
-        }),
-      );
-    } finally {
-      await sink.close();
+    } else {
+      final length = await imported.length();
+      if (length < 1 || length > _fileLimit) {
+        throw const FormatException('Unsupported file size');
+      }
+      final sink = file.openWrite();
+      try {
+        var written = 0;
+        await sink.addStream(
+          imported.openRead().map((chunk) {
+            written += chunk.length;
+            if (written > _fileLimit) {
+              throw const FormatException('Unsupported file size');
+            }
+            return chunk;
+          }),
+        );
+      } finally {
+        await sink.close();
+      }
     }
     if (format != OfficeFormat.pdf) {
       final path = file.path;
@@ -63,8 +64,9 @@ class OfficeInput {
 
 // Apply the same local import restrictions as the native examples.
 void _inspectPackage(String path, OfficeFormat format) {
+  final input = File(path).readAsBytesSync();
   final directory = ZipDirectory()
-    ..read(InputMemoryStream(File(path).readAsBytesSync()), verify: true);
+    ..read(InputMemoryStream(input), verify: true);
   final root = switch (format) {
     OfficeFormat.word => 'word/document.xml',
     OfficeFormat.workbook => 'xl/workbook.xml',
@@ -124,5 +126,10 @@ void _inspectPackage(String path, OfficeFormat format) {
         }
       }
     }
+  }
+  if (format == OfficeFormat.word ||
+      names.any((n) => n.startsWith('xl/charts/chartEx'))) {
+    final changed = previewPackage(input, format);
+    if (changed != null) File(path).writeAsBytesSync(changed);
   }
 }
