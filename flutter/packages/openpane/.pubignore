@@ -4,3 +4,5 @@
 flutter_*.log
 ios/openpane/OpenPaneRuntime.xcframework
 pubspec.lock
+build/
+test/

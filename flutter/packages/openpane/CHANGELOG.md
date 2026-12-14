@@ -1,4 +1,4 @@
-## 0.1.11-dev.1
+## 0.1.11
 
 - Improve DOCX pagination for hidden table end marks and pages with floating shapes in the temporary Flutter preview copy.
 - Draw a static Excel region map when the workbook includes cached district boundaries and a complete local data range. Unsupported maps keep their original drawing.

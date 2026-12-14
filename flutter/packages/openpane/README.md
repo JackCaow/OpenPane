@@ -25,6 +25,11 @@ app's file picker or download flow.
 The viewer reuses nearby Word and PDF tiles during scrolling and renders detail
 at higher resolutions as you zoom.
 
+Flutter 0.1.11 uses the 0.1.10 native runtime. It adjusts DOCX pagination
+in a temporary copy and displays static Excel district maps when the workbook
+contains both cached boundaries and complete local values. No map service is
+contacted. Unsupported maps retain the native rendering.
+
 ## On-device preview
 
 The Flutter demo on a Xiaomi phone shows Word scrolling, Excel worksheet
