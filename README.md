@@ -13,6 +13,13 @@ Give it a readable local file and display it in Flutter, Jetpack Compose, or Swi
 [SDK releases](https://github.com/JackCaow/OpenPane/releases) ·
 [Try the demos](#try-the-demos)
 
+## Android Mini
+
+[OpenPane Mini](android/mini/README.md) is an optional, standalone Android
+Canvas backend for basic offline DOCX, XLSX and PPTX previews from API 24.
+Build with `-PminiOnly` to skip the native runtime. The default preview SDK
+continues to use LibreOfficeKit.
+
 ## Preview features
 
 | Format | What readers can do |

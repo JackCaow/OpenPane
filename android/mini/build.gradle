@@ -1,0 +1,26 @@
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'com.openpane.mini'
+    compileSdk 34
+    defaultConfig {
+        minSdk 24
+        testInstrumentationRunner 'com.openpane.mini.MiniSmoke'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+tasks.register('checkMiniSize') {
+    dependsOn 'bundleReleaseAar'
+    doLast {
+        File aar = file("$buildDir/outputs/aar/mini-release.aar")
+        if (!aar.isFile() || aar.length() > 1000000) throw new GradleException("Invalid Mini AAR size")
+        if (!zipTree(aar).matching { include '**/*.so' }.isEmpty()) throw new GradleException('Mini must stay native-free')
+        logger.lifecycle("OpenPane Mini: ${aar.length()} bytes")
+    }
+}

@@ -15,4 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "OpenPane"
-include(":runtime", ":ffi", ":preview", ":demo")
+include(":mini")
+if (!providers.gradleProperty("miniOnly").isPresent) {
+    include(":runtime", ":ffi", ":preview", ":demo")
+}
