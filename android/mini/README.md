@@ -5,46 +5,82 @@ It uses Android Canvas, StaticLayout and the platform ZIP and XML readers. The
 AAR has no third-party dependencies, native libraries or manifest permissions.
 It does not require a LibreOffice runtime, Compose, network access or a server.
 
-## Build
+[中文接入指南](README.zh-CN.md) · [Release 0.1.0](https://github.com/JackCaow/OpenPane/releases/tag/mini-v0.1.0)
 
-From the android directory, with JDK 17 and the Android SDK installed, run
+## Install the AAR
+
+Download [openpane-mini-0.1.0.aar](https://github.com/JackCaow/OpenPane/releases/download/mini-v0.1.0/openpane-mini-0.1.0.aar)
+to `app/libs/`. Alternatively, run these commands from the host project root
+with GitHub CLI and `shasum` to verify all release assets before copying the AAR.
 
 ```sh
-./gradlew -PminiOnly :mini:assembleRelease :mini:checkMiniSize
+release_dir=$(mktemp -d)
+gh release download mini-v0.1.0 --repo JackCaow/OpenPane --dir "$release_dir" &&
+  (cd "$release_dir" && shasum -a 256 -c SHA256SUMS) &&
+  mkdir -p app/libs &&
+  cp "$release_dir/openpane-mini-0.1.0.aar" app/libs/
 ```
 
-Use mini/build/outputs/aar/mini-release.aar in the host. The check rejects a
-missing AAR, any bundled .so or a size above 1,000,000 bytes. To measure the
-actual APK cost, build the same host variant with and without Mini. Omitting
--PminiOnly preserves the existing Full modules and their runtime requirements.
-
-## Usage
-
-Use a readable local file with the correct extension. With the system document
-picker, copy only the chosen URI to an app-private location with a byte limit.
-Keep the original URI or a FileProvider URI for sharing. Opening and drawing
-belong on the same worker thread. Reuse the document until the viewer closes.
+Set `minSdk` to at least 24 and add the dependency in `app/build.gradle.kts`.
 
 ```kotlin
-MiniDocument.open(file).use { doc ->
-    require(doc.pageCount > 0)
-    val i = 0
-    val width = 900
-    val scale = width.toFloat() / doc.getWidth(i)
-    val height = (doc.getHeight(i) * scale).toInt().coerceAtLeast(1)
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    canvas.drawColor(Color.WHITE)
-    canvas.scale(scale, scale)
-    doc.drawPage(i, canvas)
-    // Pass the bitmap to the UI. For a tile, translate before scaling.
+dependencies {
+    implementation(files("libs/openpane-mini-0.1.0.aar"))
 }
 ```
 
-Pages are zero-based. getSection(i) returns the worksheet name or an empty
-string. Host controls can jump to the first page carrying each name. A missing
-or invalid local package raises IOException. Mini never fetches linked media,
-executes macros or recalculates spreadsheet formulas.
+Mini ships separately from the Full SDK. The 0.1.0 AAR is 36,700 bytes.
+No JitPack repository, Full runtime or other OpenPane module is needed.
+
+## Draw a page
+
+Call `firstPage(file)` on a worker thread and display the returned bitmap on
+the UI thread. This example limits the bitmap to 1080 × 1600 pixels.
+
+```kotlin
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import com.openpane.mini.MiniDocument
+import java.io.File
+import kotlin.math.roundToInt
+
+fun renderPage(doc: MiniDocument, index: Int): Bitmap {
+    require(index in 0 until doc.pageCount)
+    val width = doc.getWidth(index)
+    val height = doc.getHeight(index)
+    val scale = minOf(1080f / width, 1600f / height)
+    val bitmap = Bitmap.createBitmap(
+        (width * scale).roundToInt().coerceAtLeast(1),
+        (height * scale).roundToInt().coerceAtLeast(1),
+        Bitmap.Config.ARGB_8888
+    )
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(Color.WHITE)
+    canvas.scale(scale, scale)
+    doc.drawPage(index, canvas)
+    return bitmap
+}
+
+fun firstPage(file: File): Bitmap =
+    MiniDocument.open(file).use { doc -> renderPage(doc, 0) }
+```
+
+## Reader lifecycle
+
+- `MiniDocument.supports(file.name)` checks the extension only. For a picker
+  URI, stream the selection into a private temporary file with a generated
+  name and the matching extension. Stop at `MiniDocument.MAX_BYTES` (25 MiB)
+  even when the provider omits the length. Discard incomplete copies.
+- Keep the file readable. Open, render and close on the same worker thread.
+  For multiple pages, reuse the open document and call `renderPage(doc, index)`
+  for visible pages. Cache only a few bitmaps. Close before deleting the file.
+- Page indexes start at zero. `getSection(index)` returns a worksheet name for
+  XLSX and an empty string otherwise. Map each name to its first page to
+  implement sheet switching. The page count can exceed the sheet count.
+- Handle `IOException` for missing, invalid or oversized files. Offer to open
+  the original in another viewer using a read-only URI grant. Mini never
+  fetches linked media, executes macros or recalculates formulas.
 
 ## Scope and limits
 
@@ -61,10 +97,24 @@ executes macros or recalculates spreadsheet formulas.
   video and chart detail are omitted. Use Full for complex layouts.
 - PDF stays with the host viewer. Legacy binary Office files and encrypted
   packages are unsupported. Keep an external viewer fallback.
-- Inputs are limited to 25 MiB, 6,000 entries, 128 MiB total expanded ZIP
-  metadata size and 48 MiB XML reads. Parsing and layout have further limits,
+- Inputs are limited to 25 MiB, 6,000 entries, 32 MiB declared expanded size
+  per entry, 128 MiB total declared expanded size and 48 MiB XML reads. Parsing and layout have further limits,
   including 2,000 pages and 100,000 populated workbook cells. Layout data
   stays in memory until close. Images are decoded on demand.
+
+## Build
+
+From `android/`, with JDK 17 and Android SDK Platform 34 installed, run
+
+```sh
+./gradlew -PminiOnly :mini:assembleRelease :mini:checkMiniSize
+```
+
+Copy `mini/build/outputs/aar/mini-release.aar` into `app/libs/` and match the
+filename in Gradle. The check rejects a missing AAR, any bundled `.so` or
+a size above 1,000,000 bytes. To measure the
+actual APK cost, build the same host variant with and without Mini. Omitting
+`-PminiOnly` preserves the existing Full modules and their runtime requirements.
 
 ## Instrumentation smoke test
 

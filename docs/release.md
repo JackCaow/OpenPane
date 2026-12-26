@@ -1,6 +1,44 @@
 # Publish OpenPane
 
-A single `vX.Y.Z` tag releases the same version for every supported platform.
+## Android Mini
+
+[Mini](../android/mini/README.md) has its own `mini-vX.Y.Z` tags and GitHub
+Release assets. These tags skip the Full SDK publishing workflow. Leave
+GitHub's Latest marker on Full so existing download links remain stable.
+
+1. Update the version, download links and measured AAR size in the root README
+   and both Mini guides. Run the [device tests](../android/mini/README.md#instrumentation-smoke-test)
+   and build the Kotlin example in a separate app. Commit the reviewed changes.
+2. From a clean checkout at the release commit, build and verify the artifacts.
+   Use a new output directory for each version.
+
+```sh
+set -e
+version=0.1.0
+tag="mini-v$version"
+name="openpane-mini-$version"
+out="dist/$tag"
+test -z "$(git status --porcelain)"
+mkdir -p dist
+mkdir "$out"
+(cd android && ./gradlew -PminiOnly :mini:clean :mini:assembleRelease :mini:checkMiniSize)
+cp android/mini/build/outputs/aar/mini-release.aar "$out/$name.aar"
+git archive --format=zip -o "$out/$name-sources.jar" HEAD:android/mini/src/main/java
+cp LICENSE "$out/"
+git rev-parse HEAD > "$out/SOURCE_COMMIT"
+(cd "$out" && shasum -a 256 "$name.aar" "$name-sources.jar" LICENSE SOURCE_COMMIT > SHA256SUMS &&
+  shasum -a 256 -c SHA256SUMS)
+```
+
+3. Push the reviewed commit to `main`. Tag that commit with `git tag -a "$tag" -m "OpenPane Mini $version for Android"`
+   and push `refs/tags/$tag` to `origin`. Check the tag target before publishing.
+4. Publish with `gh release create "$tag" "$out"/* --verify-tag --latest=false --title "OpenPane Mini $version for Android" --notes-file dist/mini-notes.md`
+   after preparing the release notes. Download the assets into an empty directory,
+   verify `SHA256SUMS`, and confirm `SOURCE_COMMIT` matches the tagged commit.
+
+## Full SDK
+
+A single `vX.Y.Z` tag releases the same version for every Full SDK platform.
 Prepare the ARM64 SDK archives before pushing the tag. GitHub Actions checks
 the commit, versions, and checksums before publishing.
 

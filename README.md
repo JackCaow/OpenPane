@@ -4,23 +4,43 @@
 
 **Embed Word, Excel, PowerPoint, and PDF previews in your mobile app.**
 
-OpenPane renders original documents on-device with LibreOfficeKit by default.
-Give it a readable local file and display it in Flutter, Jetpack Compose, or SwiftUI.
+Choose **Mini** for a small Android app that draws Office pages in its own UI.
+Choose **Full** for a ready-made viewer backed by LibreOfficeKit.
 
+| SDK | Platforms | Preview |
+| --- | --- | --- |
+| [Mini](#android-mini) | Android 7.0+ (API 24), no native ABI requirement | Offline DOCX, XLSX and PPTX pages on Android Canvas |
+| [Full](#install-and-open-a-file) | Android 10+ ARM64, iOS 15+ ARM64, macOS 12+ Apple Silicon | Office and PDF viewers for Compose, SwiftUI, Flutter and AppKit |
+
+[Android Mini](#android-mini) ·
 [Flutter package](https://pub.dev/packages/openpane) ·
-[Install](#install-and-open-a-file) ·
+[Install Full](#install-and-open-a-file) ·
 [Device preview](#on-device-preview) ·
 [SDK releases](https://github.com/JackCaow/OpenPane/releases) ·
 [Try the demos](#try-the-demos)
 
 ## Android Mini
 
-[OpenPane Mini](android/mini/README.md) is an optional, standalone Android
-Canvas backend for basic offline DOCX, XLSX and PPTX previews from API 24.
-Build with `-PminiOnly` to skip the native runtime. The default preview SDK
-continues to use LibreOfficeKit.
+[Download Mini 0.1.0 AAR](https://github.com/JackCaow/OpenPane/releases/download/mini-v0.1.0/openpane-mini-0.1.0.aar) ·
+[Release notes and checksums](https://github.com/JackCaow/OpenPane/releases/tag/mini-v0.1.0) ·
+[Integration guide](android/mini/README.md) ·
+[中文接入指南](android/mini/README.zh-CN.md)
 
-## Preview features
+Put the **36,700-byte** AAR in `app/libs/` and add this to `app/build.gradle.kts`.
+
+```kotlin
+dependencies {
+    implementation(files("libs/openpane-mini-0.1.0.aar"))
+}
+```
+
+Mini reads local files without network access, native libraries or additional
+permissions. Use `MiniDocument.open(file)` and `drawPage(index, canvas)` on one
+worker thread. Your app provides navigation, zoom and PDF handling. Word pages
+can reflow, worksheets use saved values, and slides are static. For complex
+layouts, see Full below.
+
+## Full SDK preview features
 
 | Format | What readers can do |
 | --- | --- |
@@ -44,8 +64,8 @@ a table in the annual report PDF.
 
 ## Install and open a file
 
-The v0.1.8 release supports **Android 10+ on ARM64** and **iOS 15+ on
-ARM64 iPhones**. The host app handles file picking or downloading and keeps the
+The mobile Full SDK examples below target v0.1.8 and support **Android 10+
+on ARM64** and **iOS 15+ on ARM64 iPhones**. The host app handles file picking or downloading and keeps the
 local file readable while the preview is open.
 
 ### macOS · Cocoa/AppKit
