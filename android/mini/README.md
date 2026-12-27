@@ -5,32 +5,40 @@ It uses Android Canvas, StaticLayout and the platform ZIP and XML readers. The
 AAR has no third-party dependencies, native libraries or manifest permissions.
 It does not require a LibreOffice runtime, Compose, network access or a server.
 
-[中文接入指南](README.zh-CN.md) · [Release 0.1.0](https://github.com/JackCaow/OpenPane/releases/tag/mini-v0.1.0)
+[中文接入指南](README.zh-CN.md) · [Release 0.2.0](https://github.com/JackCaow/OpenPane/releases/tag/mini-v0.2.0)
 
 ## Install the AAR
 
-Download [openpane-mini-0.1.0.aar](https://github.com/JackCaow/OpenPane/releases/download/mini-v0.1.0/openpane-mini-0.1.0.aar)
+Download [openpane-mini-0.2.0.aar](https://github.com/JackCaow/OpenPane/releases/download/mini-v0.2.0/openpane-mini-0.2.0.aar)
 to `app/libs/`. Alternatively, run these commands from the host project root
 with GitHub CLI and `shasum` to verify all release assets before copying the AAR.
 
 ```sh
 release_dir=$(mktemp -d)
-gh release download mini-v0.1.0 --repo JackCaow/OpenPane --dir "$release_dir" &&
+gh release download mini-v0.2.0 --repo JackCaow/OpenPane --dir "$release_dir" &&
   (cd "$release_dir" && shasum -a 256 -c SHA256SUMS) &&
   mkdir -p app/libs &&
-  cp "$release_dir/openpane-mini-0.1.0.aar" app/libs/
+  cp "$release_dir/openpane-mini-0.2.0.aar" app/libs/
 ```
 
 Set `minSdk` to at least 24 and add the dependency in `app/build.gradle.kts`.
 
 ```kotlin
 dependencies {
-    implementation(files("libs/openpane-mini-0.1.0.aar"))
+    implementation(files("libs/openpane-mini-0.2.0.aar"))
 }
 ```
 
-Mini ships separately from the Full SDK. The 0.1.0 AAR is 36,700 bytes.
+Mini ships separately from the Full SDK. The 0.2.0 AAR is 67,066 bytes.
 No JitPack repository, Full runtime or other OpenPane module is needed.
+
+## Upgrade from 0.1.0
+
+Replace the previous AAR and update the filename in Gradle. Keep only one
+copy of Mini in the dependency graph. The public `MiniDocument` API is
+unchanged. Include the renderer version in your thumbnail cache key and
+rebuild the page index after updating. Text wrapping and new chart pages
+can change page numbers. Store the worksheet name with spreadsheet bookmarks.
 
 ## Draw a page
 
@@ -82,24 +90,42 @@ fun firstPage(file: File): Bitmap =
   the original in another viewer using a read-only URI grant. Mini never
   fetches linked media, executes macros or recalculates formulas.
 
+## Navigate worksheets
+
+Build this index on the same worker thread after opening the document.
+The returned pairs contain the worksheet name and its first zero-based page.
+Use the first occurrence so chart pages do not create duplicate tabs.
+
+```kotlin
+fun sheetStarts(doc: MiniDocument): List<Pair<String, Int>> =
+    (0 until doc.pageCount).mapNotNull { page ->
+        val name = doc.getSection(page)
+        if (name.isEmpty() || (page > 0 && name == doc.getSection(page - 1))) null
+        else name to page
+    }
+```
+
 ## Scope and limits
 
-- DOCX reflows paragraphs and common run formatting, headings, embedded
-  raster pictures and tables to fixed pages. Page breaks and horizontal spans
-  are supported. Pagination, floating drawings and nested tables can differ
-  from Word.
-- XLSX reads visible sheets, sparse cell addresses, shared strings, cached
-  values, common numeric formats and merges within a page. The grid is split
-  into 40-row by 12-column bands. Long text can be truncated. Charts and
-  pivot dashboards are not rendered. A missing formula result shows 未缓存.
-- PPTX supports slide order, basic master and layout graphics, shapes, text
-  and embedded raster pictures. Some theme styles, animations, SmartArt,
-  video and chart detail are omitted. Use Full for complex layouts.
+- DOCX reflows paragraphs, common numbering, table widths, headers, footers,
+  page breaks, raster images and polygon-based WMF/EMF drawings. Floating
+  objects, dynamic fields, complex section layouts and pagination can differ.
+- XLSX reads visible sheets, cached values, common currency/percent formats,
+  sparse addresses and merges. The grid is split into 40-row by 12-column
+  bands with text wrapping. Some simple numeric and text conditions are
+  highlighted. Very tall rows and merges crossing a band can be clipped.
+  Missing formula results show 未缓存. No pivot or formula recalculation.
+- PPTX streams individual shapes and draws supported master graphics, native
+  tables and saved SmartArt drawings. Animations, media and advanced themes
+  are not reproduced.
+- Charts use saved series for basic lines, bars, areas and pies. Excel shows
+  charts on separate pages within each sheet. Missing caches, stacked and
+  combination charts need a full viewer. Layout and axes are approximate.
 - PDF stays with the host viewer. Legacy binary Office files and encrypted
   packages are unsupported. Keep an external viewer fallback.
 - Inputs are limited to 25 MiB, 6,000 entries, 32 MiB declared expanded size
   per entry, 128 MiB total declared expanded size and 48 MiB XML reads. Parsing and layout have further limits,
-  including 2,000 pages and 100,000 populated workbook cells. Layout data
+  including 2,000 pages, 100,000 populated cells and 100,000 merge records per workbook. Layout data
   stays in memory until close. Images are decoded on demand.
 
 ## Build
@@ -138,3 +164,13 @@ adb shell am instrument -w com.openpane.mini.test/com.openpane.mini.MiniSmoke
 Inspect the reported file count and failures. The tests exercise the real
 renderer, worksheet order, slide count, page breaks, malformed input and
 basic nonblank output. They do not certify pixel equivalence with Office.
+
+
+## 0.2.0 validation
+
+An Android 17 device rendered 17 public documents in two runs. The set
+included a workbook with 50,000 merged ranges and a 28-slide presentation
+with a dense drawing tree. The Android 15 emulator with 16 KiB pages passed
+22 instrumentation cases, including two malformed files rejected as expected.
+These counts describe the tested corpus. Fonts, page breaks and chart styles
+can still differ from desktop Office.

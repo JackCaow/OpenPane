@@ -45,7 +45,7 @@ final class PackageReader implements Closeable {
             switch (tag) {
                 case "t": s.append(value); return;
                 case "br": s.append('\n'); return;
-                case "tab": s.append('\t'); return;
+                case "ptab": case "tab": s.append('\t'); return;
                 case "rPh": case "del": return;
             }
             for (Node n : children) n.append(s);
@@ -120,7 +120,8 @@ final class PackageReader implements Closeable {
                     if (stack.isEmpty()) visitor.visit(n);
                 } else if (!stack.isEmpty() && (event==XmlPullParser.TEXT || event==XmlPullParser.CDSECT || event==XmlPullParser.ENTITY_REF)) {
                     Node n = stack.peek();
-                    if ("t".equals(n.tag) || "v".equals(n.tag) || "f".equals(n.tag)) {
+                    if (n.tag.equals("t") || n.tag.equals("v") || n.tag.equals("f") || n.tag.equals("formula") ||
+                            n.tag.equals("posOffset") || n.tag.equals("align") || n.tag.equals("col") || n.tag.equals("row")) {
                         String t = p.getText();
                         check(t!=null && (chars+=t.length()) <= 4000000 && n.value.length()+t.length()<=65536);
                         n.value += t;

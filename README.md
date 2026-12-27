@@ -21,24 +21,34 @@ Choose **Full** for a ready-made viewer backed by LibreOfficeKit.
 
 ## Android Mini
 
-[Download Mini 0.1.0 AAR](https://github.com/JackCaow/OpenPane/releases/download/mini-v0.1.0/openpane-mini-0.1.0.aar) ·
-[Release notes and checksums](https://github.com/JackCaow/OpenPane/releases/tag/mini-v0.1.0) ·
+[Download Mini 0.2.0 AAR](https://github.com/JackCaow/OpenPane/releases/download/mini-v0.2.0/openpane-mini-0.2.0.aar) ·
+[Release notes and checksums](https://github.com/JackCaow/OpenPane/releases/tag/mini-v0.2.0) ·
 [Integration guide](android/mini/README.md) ·
 [中文接入指南](android/mini/README.zh-CN.md)
 
-Put the **36,700-byte** AAR in `app/libs/` and add this to `app/build.gradle.kts`.
+Put the **67,066-byte** AAR in `app/libs/` and add this to `app/build.gradle.kts`.
 
 ```kotlin
 dependencies {
-    implementation(files("libs/openpane-mini-0.1.0.aar"))
+    implementation(files("libs/openpane-mini-0.2.0.aar"))
 }
 ```
 
-Mini reads local files without network access, native libraries or additional
-permissions. Use `MiniDocument.open(file)` and `drawPage(index, canvas)` on one
-worker thread. Your app provides navigation, zoom and PDF handling. Word pages
-can reflow, worksheets use saved values, and slides are static. For complex
-layouts, see Full below.
+Open a local file with `MiniDocument.open(file)` on a worker thread. Draw
+visible pages with `drawPage(index, canvas)` and close the document on the
+same thread. Your app provides navigation, zoom and PDF handling. Mini requires
+no network access, additional permissions, native libraries or third-party runtime.
+
+| Mini 0.2.0 | Preview behavior |
+| --- | --- |
+| DOCX | Reflows text and tables with multilevel numbering, headers, footers and common polygon-based WMF/EMF illustrations. |
+| XLSX | Wraps text, formats currency and displays saved chart series on separate pages in the same worksheet. |
+| PPTX | Streams shapes and draws tables, supported charts and SmartArt with saved drawing data. |
+
+Mini shows saved values and static slides. It does not recalculate formulas.
+For the [supported formats and limits](android/mini/README.md#scope-and-limits),
+see the integration guide. Upgrading from Mini 0.1.0 only requires replacing
+the AAR and dependency filename. Invalidate cached previews and page counts.
 
 ## Full SDK preview features
 

@@ -137,12 +137,21 @@ public final class MiniDocument implements Closeable {
             });
         }
     }
-    private Bitmap image(String path) {
+    Bitmap image(String path) {
         Bitmap old=images.get(path);
         if (old!=null || unreadable.contains(path)) return old;
         BitmapFactory.Options o=new BitmapFactory.Options();
         o.inJustDecodeBounds=true;
         try {
+            String ext=path.toLowerCase(Locale.ROOT);
+            if(ext.endsWith(".emf")||ext.endsWith(".wmf")){
+                try(InputStream input=source.stream(path)){
+                    Bitmap vector=Metafile.decode(input);
+                    if(vector!=null)images.put(path,vector);
+                    else unreadable.add(path);
+                    return vector;
+                }
+            }
             try (InputStream input=source.stream(path)) { BitmapFactory.decodeStream(input,null,o); }
             if (o.outWidth<=0 || o.outHeight<=0 || Math.max(o.outWidth,o.outHeight)>32000) throw new IOException();
             o.inJustDecodeBounds=false;
